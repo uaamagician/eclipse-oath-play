@@ -19575,7 +19575,7 @@
     warp(id, x = 4) {
       if (!g) start(null);
       g.dialog = null; g.transition = null; mode = 'play';
-      const floor = { night: 18, collapse: 15, ruin: 18, mirror: 20, hill: 27, village: 20, forest: 13, mossArena: 12, caves: 15, swamp: 15, mireArena: 13, snow: 17, wyrmArena: 13, castle: 41, throne: 12, arena: 12, course: 13, belltower: 59, gorge: 16, sewer: 14, ruins: 22, shade: 12, canopy: 31, abyss: 8, chapel: 17, ridge: 37, crypt: 17, owlNest: 13, loomHall: 13, bellCrypt: 13, peakAltar: 13, treeHeart: 33, oldLift: 16, tiltBell: 33, frostTower: 37, mine: 12 }[id];
+      const floor = { night: 18, collapse: 15, ruin: 18, mirror: 20, hill: 27, village: 20, forest: 13, mossArena: 12, caves: 15, swamp: 15, mireArena: 13, snow: 17, wyrmArena: 13, castle: 41, throne: 12, arena: 12, drill: 12, course: 13, belltower: 59, gorge: 16, sewer: 14, ruins: 22, shade: 12, canopy: 31, abyss: 8, chapel: 17, ridge: 37, crypt: 17, owlNest: 13, loomHall: 13, bellCrypt: 13, peakAltar: 13, treeHeart: 33, oldLift: 16, tiltBell: 33, frostTower: 37, mine: 12 }[id];
       CORE.loadMap(g, id, x, floor);
       drainEvents();
     },
