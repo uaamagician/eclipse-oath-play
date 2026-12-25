@@ -5974,7 +5974,7 @@
     }
   }
 
-  const MOVES = { SKILL, ULT, ENTRY, ULT_END, puddle, stepZones };
+  const MOVES = { SKILL, ULT, ENTRY, ULT_END, puddle, stepZones, tools: { zone, later, sweep, around, fx, pillar, burstAt, dashCut } };
   root.MOVES = MOVES;
   if (typeof module !== 'undefined') module.exports = MOVES;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -9891,7 +9891,7 @@
 
   const TOOLS = { TILE, ENEMY, heroId, floorOf: g => (g.map.floor || g.map.h - 2) * TILE, shoot, emit, onScreen, hit, moveX, floorAt, addPoise, canLaunch, untouchable, heal: healParty, damage: damageEnemy };
   const api = {
-    CURIOS, CURIO_SLOTS, toggleCurio, potionMax, CANDLES, candlesLit, duelList, ALL_IDS, kitOf, heroId, setHero, ownedOf, setTeam, canRegroup, drawHero, leaveRide, recruit, hasPerk, createGame, newRound, travelMenu, hiddenNear, step, loadMap, serialize, maxHp, xpNeed, power, portalLocked, tileAt,
+    TOOLS, CURIOS, CURIO_SLOTS, toggleCurio, potionMax, CANDLES, candlesLit, duelList, ALL_IDS, kitOf, heroId, setHero, ownedOf, setTeam, canRegroup, drawHero, leaveRide, recruit, hasPerk, createGame, newRound, travelMenu, hiddenNear, step, loadMap, serialize, maxHp, xpNeed, power, portalLocked, tileAt,
     ENEMY, SHOP, QUESTS, INPUTS, ABILITY, WEAPONS, LOOT, weaponOf, equip, lootValue,
     countChests, chestsOpened, chestsIn, spawnEnemy, HUNTS, huntOpen, huntCount, poiseOf, BESTIARY, MASTERY, killCount, completion, MILESTONES, legacyFlags, TRAITS, ELEMENTS, REACTIONS, BOSS_WEAPONS, WAVE_WEAPONS, FORGE_COST, forgeLevel, forge,
     moverAt, CHAR_IDS, CHARS, DIFF, ENTRY_CD, POISE, SEALS, SEAL_COST, sealOwned, sealSlots, sealLevel, toggleSeal, upgradeSeal, BOONS, rankOf, solid, canUse, clueCount, CLUE_TOTAL, RANKS, HOOK_R, partyOf, restParty, fmtTime, bondLv,
@@ -9901,23 +9901,232 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
-// 雙人對打的規則。兩個人各有一份遊戲狀態，對手在自己的世界裡是一個叫 rival 的敵人：
+// 對打才有的招式：每個角色一招「上＋K」、一招「下＋K」。
+// 畫面沿用現成的飛行物和區域特效；傷害照樣打在 rival 身上，由 versus.js 轉給對面。
+(function (root) {
+  const node = typeof module !== 'undefined' && module.exports;
+  const CORE = node ? require('./core.js') : root.CORE;
+  const MV = node ? require('./moves.js') : root.MOVES;
+  const cx = o => o.x + o.w / 2, cy = o => o.y + o.h / 2;
+  const MOVES = {};
+
+  // 共用的小工具。c：{ g, p, e(對手), pw, move }
+  const T = () => Object.assign({ K: CORE.TOOLS }, MV.tools);
+  const shot = (c, o) => CORE.TOOLS.shoot(c.g, Object.assign({ move: c.move }, o));
+  const hitBox = (c, box, dmg, o = {}) => T().sweep(CORE.TOOLS, c.g, box, dmg, Object.assign({ move: c.move }, o));
+  const launch = (c, box) => { if (CORE.TOOLS.hit(box, c.e) && !c.e.born) c.e.air = true; };
+  const shove = (c, box, dx) => { if (CORE.TOOLS.hit(box, c.e) && !c.e.born) c.e.x += dx; };
+  const later = (c, t, run) => T().later(c.g, t, run);
+  const zone = (c, z) => T().zone(c.g, z);
+  const fx = (c, name, x, y, extra) => T().fx(CORE.TOOLS, c.g, name, x, y, extra);
+  const swing = (c, dir = 'side', n = 14) => { Object.assign(c.p, { atk: n, atkMax: n, atkDir: dir, cd: 24 }); };
+  const cutLine = (c, x0, x1, y) => zone(c, { kind: 'cut', x0, x1, y, life: 16 });
+  // 踩到才發動的陷阱
+  function trap(c, z, boom) {
+    c.g.zones = c.g.zones.filter(o => o.tag !== z.tag);
+    zone(c, Object.assign(z, {
+      run(me) {
+        if (me.t < 30 || me.sprung || c.e.born) return;
+        if (!CORE.TOOLS.hit({ x: me.x - 9, y: me.y - 26, w: 18, h: 28 }, c.e)) return;
+        me.sprung = true; me.t = me.life - 1;
+        boom(me);
+      },
+    }));
+  }
+
+  const add = (id, up, upName, upText, down, downName, downText) => {
+    MOVES[id] = { up: { name: upName, text: upText, run: up }, down: { name: downName, text: downText, run: down } };
+  };
+
+  add('knight',
+    c => { // 升月斬
+      const { p } = c, box = { x: cx(p) - 16 + p.face * 8, y: p.y - 46, w: 36, h: 66 };
+      p.vy = -6.2; p.onGround = false; p.inv = Math.max(p.inv, 14); swing(c, 'up', 18);
+      launch(c, box); hitBox(c, box, 30, { kind: 'rise' }); cutLine(c, cx(p), cx(p) + p.face * 14, p.y - 20);
+    }, '升月斬', '往上躍斬，把人挑飛',
+    c => { // 裂地劍
+      const { p } = c; swing(c);
+      for (const d of [-1, 1]) shot(c, { kind: 'shockwave', x: cx(p) + d * 12, y: p.y + p.h - 7, vx: d * 4.2, r: 8, dmg: 22, life: 42, pierce: true, hug: true });
+      fx(c, 'slam', cx(p), p.y + p.h);
+    }, '裂地劍', '兩道地面劍波');
+
+  add('witch',
+    c => { // 星雨
+      const { p, e } = c, x = cx(e); swing(c, 'up');
+      [-34, 0, 34, -17, 17].forEach((d, i) => later(c, 18 + i * 7, () => shot(c, { kind: 'meteor', x: x + d - p.face * 30, y: 10, vx: p.face * 1.1, vy: 4.6, r: 8, dmg: 9, life: 70, move: c.move + i })));
+    }, '星雨', '對手頭上落下五顆星',
+    c => { // 霜環
+      const { p } = c, box = { x: cx(p) - 46, y: cy(p) - 34, w: 92, h: 56 }; swing(c);
+      launch(c, box); hitBox(c, box, 15); shove(c, box, Math.sign(cx(c.e) - cx(p)) * 46);
+      zone(c, { kind: 'ring', x: cx(p), y: cy(p), r: 48, life: 24 });
+    }, '霜環', '把貼身的人炸開');
+
+  add('archer',
+    c => { // 箭雨
+      const x = cx(c.e); swing(c, 'up');
+      for (let i = 0; i < 7; i++) later(c, 20 + i * 5, () => shot(c, { kind: 'arrow', x: x + (i % 3 - 1) * 22 + (i - 3) * 3, y: 6, vx: 0, vy: 6.4, dmg: 8, life: 50, move: c.move + i }));
+    }, '箭雨', '朝對手的位置降下箭雨',
+    c => { // 翻身射
+      const { p } = c; swing(c); p.vx = -p.face * 5.2; p.vy = -3.8; p.onGround = false; p.inv = Math.max(p.inv, 20);
+      for (const vy of [-0.6, 0.8, 2.2]) shot(c, { kind: 'arrow', vx: p.face * 6, vy, dmg: 10, life: 44 });
+    }, '翻身射', '向後跳開，同時射三箭');
+
+  add('rogue',
+    c => { // 背襲：閃到對手背後補一刀
+      const { g, p, e } = c, side = e.dir || 1;
+      const x = Math.max(16, Math.min((g.map.w - 1) * 16 - p.w, cx(e) - side * 22 - p.w / 2));
+      fx(c, 'ghost', cx(p), cy(p));
+      p.x = x; p.y = e.y + e.h - p.h; p.vy = -1; p.face = side; p.inv = Math.max(p.inv, 22); swing(c, 'side', 12);
+      later(c, 12, () => { hitBox(c, { x: p.face > 0 ? cx(p) - 4 : cx(p) - 34, y: p.y - 6, w: 38, h: 30 }, 26, { kind: 'blink' }); cutLine(c, cx(p) - p.face * 8, cx(p) + p.face * 30, p.y + 8); });
+    }, '背襲', '瞬移到對手背後斬一刀',
+    c => { // 飛針扇
+      const { p } = c; swing(c);
+      for (const vy of [-1.6, -0.8, 0, 0.8, 1.6]) shot(c, { kind: 'needle', y: p.y + 8, vx: p.face * 5.4, vy, r: 4, dmg: 7, life: 34, move: c.move + vy });
+    }, '飛針扇', '扇形射出五根針');
+
+  add('kash',
+    c => { // 燕返
+      const { p } = c; p.vy = -5.6; p.onGround = false; swing(c, 'up');
+      for (let i = 0; i < 2; i++) later(c, 3 + i * 10, () => {
+        const box = { x: cx(p) - 30, y: p.y - 30, w: 60, h: 56 };
+        launch(c, box); hitBox(c, box, 17, { move: c.move + i }); cutLine(c, cx(p) - 30 * (i ? -1 : 1), cx(p) + 30 * (i ? -1 : 1), p.y - 6 + i * 10);
+      });
+    }, '燕返', '躍起連斬兩刀',
+    c => { // 居合：蓄一下，長距離拔刀
+      const { p } = c; swing(c); p.lock = 16; p.vx = 0;
+      zone(c, { kind: 'ring', x: cx(p), y: cy(p), r: 16, life: 16 });
+      later(c, 16, () => { p.inv = Math.max(p.inv, 16); T().dashCut(CORE.TOOLS, c.g, 120, 40, c.move); });
+    }, '居合', '蓄勢後一口氣斬很遠');
+
+  add('smith',
+    c => { // 熔爐噴發
+      const { p } = c; T().pillar(CORE.TOOLS, c.g, cx(p) + p.face * 16, p.y + p.h, 26, c.move);
+      launch(c, { x: cx(p) + p.face * 16 - 14, y: p.y - 34, w: 28, h: 58 });
+      p.vy = -6.4; p.onGround = false; swing(c, 'up');
+    }, '熔爐噴發', '噴出火柱，自己順勢高跳',
+    c => { // 火藥樁
+      const { p } = c, x = cx(p), y = p.y + p.h; swing(c);
+      trap(c, { kind: 'pop', tag: 'keg', x, y: y - 3, r: 7, life: 600 }, () => T().pillar(CORE.TOOLS, c.g, x, y, 48, c.move));
+    }, '火藥樁', '埋在腳下，踩到就炸');
+
+  add('miner',
+    c => { // 拋鎬
+      const { p } = c; swing(c, 'up');
+      for (const [vx, vy] of [[0.4, -5.8], [1.6, -5.6], [3, -4.2]]) shot(c, { kind: 'pick', y: p.y, vx: p.face * vx, vy, grav: 0.22, r: 9, dmg: 18, life: 80, pierce: true, move: c.move + vx });
+    }, '拋鎬', '兩把鎬子拋物線砸下',
+    c => { // 坑道突襲
+      const { p, g, e } = c; fx(c, 'slam', cx(p), p.y + p.h); p.inv = Math.max(p.inv, 26); swing(c, 'up');
+      const x = Math.max(20, Math.min((g.map.w - 2) * 16, cx(e)));
+      later(c, 20, () => {
+        p.x = x - p.w / 2; p.y = e.y + e.h - p.h; p.vy = -4.4; p.onGround = false; p.inv = Math.max(p.inv, 10);
+        const box = { x: x - 20, y: p.y - 18, w: 40, h: 40 };
+        launch(c, box); hitBox(c, box, 24); fx(c, 'thud', x, p.y + p.h);
+      });
+    }, '坑道突襲', '鑽到對手腳下竄出');
+
+  add('bard',
+    c => { // 高音
+      const { p } = c; swing(c, 'up');
+      [-2.2, -1, 0, 1, 2.2].forEach((vx, i) => later(c, i * 4, () => shot(c, { kind: 'note', x: cx(p), y: p.y, y0: p.y, vx, vy: -4, r: 8, dmg: 9, life: 44, pierce: true, move: c.move + i })));
+    }, '高音', '音符朝上散開，專打跳起來的',
+    c => { // 安魂曲
+      const { p } = c, box = { x: cx(p) - 54, y: cy(p) - 40, w: 108, h: 66 }; swing(c);
+      hitBox(c, box, 7); shove(c, box, Math.sign(cx(c.e) - cx(p)) * 30);
+      zone(c, { kind: 'ring', x: cx(p), y: cy(p), r: 56, life: 24 });
+      return 18;
+    }, '安魂曲', '推開四周，回一點血');
+
+  add('greta',
+    c => { // 高拋藥瓶
+      const { p } = c; swing(c, 'up');
+      for (const vx of [0.8, 2.2, 3.6]) shot(c, { kind: 'flask', x: cx(p), y: p.y, vx: p.face * vx, vy: -6, grav: 0.22, r: 6, dmg: 10, life: 100, spill: 4, move: c.move + vx });
+    }, '高拋藥瓶', '丟過障礙，落地成毒灘',
+    c => { // 變蛙霧
+      const { p } = c, box = { x: cx(p) + (p.face > 0 ? 0 : -52), y: p.y - 14, w: 52, h: 36 }; swing(c);
+      if (CORE.TOOLS.hit(box, c.e) && !c.e.born) c.e.frog = 1;
+      hitBox(c, box, 6); fx(c, 'splash', cx(p) + p.face * 26, p.y + p.h);
+    }, '變蛙霧', '近身噴中，對手暫時不能出招');
+
+  add('hunter',
+    c => { // 追天箭
+      const { p } = c; swing(c, 'up');
+      for (const vx of [-2.2, 0, 2.2]) {
+        const tag = c.move + vx;
+        shot(c, { kind: 'seek', x: cx(p), y: p.y, vx, vy: -4.6, r: 5, dmg: 11, life: 84, move: tag });
+        // 升到高處再對準俯衝
+        later(c, 20, () => { for (const a of c.g.shots) if (a.move === tag) { const dx = cx(c.e) - a.x, dy = cy(c.e) - a.y, d = Math.hypot(dx, dy) || 1; a.vx = dx / d * 6; a.vy = dy / d * 6; } });
+      }
+    }, '追天箭', '三支追蹤箭先上天再俯衝',
+    c => { // 捕獸夾
+      const { p } = c, x = cx(p), y = p.y + p.h; swing(c);
+      trap(c, { kind: 'pop', tag: 'snare', x, y: y - 3, r: 6, life: 600 }, () => {
+        c.e.air = true;
+        hitBox(c, { x: x - 16, y: y - 28, w: 32, h: 30 }, 22);
+        fx(c, 'pop', x, y - 6);
+      });
+    }, '捕獸夾', '放夾子，踩到會彈起');
+
+  add('cat',
+    c => { // 招財拳
+      const { p } = c, box = { x: cx(p) - 14 + p.face * 10, y: p.y - 34, w: 30, h: 54 };
+      p.vy = -5.8; p.onGround = false; swing(c, 'up'); p.inv = Math.max(p.inv, 12);
+      launch(c, box); hitBox(c, box, 16, { kind: 'rise' }); fx(c, 'coins', cx(p), p.y);
+    }, '招財拳', '一拳往上打飛',
+    c => { // 滿地算盤珠
+      const { p } = c; swing(c);
+      for (const [vx, vy] of [[-3, -2], [-1.4, -3], [1.4, -3], [3, -2], [4.4, -1]]) shot(c, { kind: 'bead', x: cx(p), y: p.y + 8, vx: vx * p.face, vy, grav: 0.24, bounce: 4, r: 5, dmg: 7, life: 120, move: c.move + vx });
+      fx(c, 'coins', cx(p), p.y + p.h - 6);
+    }, '滿地珠', '珠子四處亂彈');
+
+  add('mia',
+    c => { // 引魂燈
+      const { e } = c, x = cx(e), y = cy(e); swing(c, 'up');
+      zone(c, { kind: 'ring', x, y, r: 22, life: 30 });
+      later(c, 30, () => { launch(c, { x: x - 22, y: y - 22, w: 44, h: 44 }); T().burstAt(CORE.TOOLS, c.g, x, y, 26, 28, c.move); });
+    }, '引魂燈', '在對手身上點燈，稍後炸開',
+    c => { // 留影
+      const { p } = c, x = cx(p), y = p.y + p.h; swing(c);
+      zone(c, { kind: 'shade', x, y, dir: p.face, life: 46 });
+      p.vx = -p.face * 5.5; p.inv = Math.max(p.inv, 24);
+      later(c, 44, () => T().burstAt(CORE.TOOLS, c.g, x, y - 10, 36, 30, c.move));
+    }, '留影', '留下殘影後撤，殘影會爆');
+
+  // way：'up' 或 'down'。rival 是這一邊世界裡代表對手的那個敵人。回傳要回多少血
+  function cast(g, hero, way, rival) {
+    const p = g.player;
+    p.atkId++; p.heavy = 0; p.melee = false; p.lunge = false; p.rise = false;
+    p.move = `${g.char}:${way}-skill`;
+    g.events.push({ type: 'spin' });
+    return MOVES[hero][way].run({ g, p, e: rival, move: p.move });
+  }
+
+  const VSMOVES = { MOVES, cast };
+  if (node) module.exports = VSMOVES; else root.VSMOVES = VSMOVES;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+// 雙人對打（三對三輪替）的規則。兩個人各有一份遊戲狀態，對手在自己的世界裡是一個叫 rival 的敵人：
 // 十二個角色的普攻、技能、大招完全沿用冒險模式，打在 rival 身上的傷害再轉給對面那個人。
 (function (root) {
   const node = typeof module !== 'undefined' && module.exports;
   const CORE = node ? require('./core.js') : root.CORE;
   const RS = node ? require('./roster.js') : root.ROSTER;
+  const VS = node ? require('./versus-moves.js') : root.VSMOVES;
   const TILE = 16, W = 30, H = 17, FLOOR = 14 * TILE, HUGE = 1e6;
-  const ROUND_TIME = 90 * 60, READY = 100, KO = 170, WINS = 2;
+  const TEAM = 3, ROUND_TIME = 180 * 60, READY = 100, KO = 170, DOWN = 70, SWAP_CD = 120, MOVE_MP = 25;
+  const PADS = [9, 20].map(tx => (tx + 0.5) * TILE);
+  // 道具會出現的位置（腳下那一格）
+  const SPOTS = [[6.5, 11], [23.5, 11], [15, 8], [3, 14], [15, 14], [27, 14]].map(([x, y]) => ({ x: x * TILE, y: y * TILE }));
+  const ITEMS = ['heart', 'star', 'flask'];
   const FIGHTERS = ['knight', 'witch', 'archer', 'rogue', ...RS.GUEST_IDS];
   const STAGES = ['village', 'forest', 'castle'];
-  const BASE = { knight: 600, archer: 520, witch: 490, rogue: 490 };
+  const BASE = { knight: 270, archer: 240, witch: 220, rogue: 220 };
   // 對打專用的傷害倍率：冒險模式裡各有各的打法，一對一時要拉近
   const POWER = {};
-  const TUNED = { knight: 0.84, witch: 1.7, archer: 1.1, rogue: 0.95, kash: 0.55, bard: 1.6, hunter: 1.45, mia: 0.95, cat: 1.75, smith: 0.68, miner: 0.9, greta: 1.9 };
+  const TUNED = { knight: 0.84, witch: 1.7, archer: 1.2, rogue: 1.05, kash: 0.6, bard: 1.6, hunter: 1.1, mia: 0.95, cat: 1.75, smith: 0.68, miner: 0.9, greta: 1.9 };
   for (const id of FIGHTERS) POWER[id] = TUNED[id];
-  const BANNED = ['heal', 'potion', 'swap', 'c1', 'c2', 'c3', 'c4', 'sight', 'grapple', 'journal', 'bag', 'pause', 'ok'];
-  const maxHp = hero => BASE[CORE.kitOf(hero)] + (RS.GUESTS[hero] && RS.GUESTS[hero].perk === 'tough' ? 70 : 0);
+  const BANNED = ['heal', 'potion', 'c4', 'sight', 'grapple', 'journal', 'bag', 'pause', 'ok'];
+  const maxHp = hero => BASE[CORE.kitOf(hero)] + (RS.GUESTS[hero] && RS.GUESTS[hero].perk === 'tough' ? 35 : 0);
   const cx = o => o.x + o.w / 2;
 
   function arena(theme) {
@@ -9928,7 +10137,7 @@
     return { w: W, h: H, g, ents: [], name: '對打場', theme };
   }
 
-  function fighter(hero, side, theme) {
+  function fighter(team, side, theme) {
     const g = CORE.createGame();
     g.noStory = g.noElite = g.godMode = true;
     g.versus = true;
@@ -9940,7 +10149,8 @@
     CORE.loadMap(g, 'mossArena', 4, 12);
     g.map = arena(theme); g.enemies = []; g.objects = []; g.movers = []; g.saws = [];
     CORE.restParty(g);
-    CORE.setHero(g, hero);
+    g.stats.team = [...team, null];
+    CORE.setHero(g, team[0]);
     const p = g.player;
     p.x = (side ? W - 7 : 6) * TILE; p.y = FLOOR - p.h; p.face = side ? -1 : 1; p.onGround = true;
     p.mp = 40; g.oath = 0;
@@ -9949,18 +10159,24 @@
     rival.hp = rival.maxHp = HUGE; rival.w = d.w; rival.h = d.h;
     g.enemies.push(rival);
     g.events.length = 0;
-    return { g, rival, hero, hp: maxHp(hero), max: maxHp(hero), hush: 0, burst: 0, burstT: 0, wins: 0 };
+    // hp／max／hero 指的都是場上這一隻
+    return {
+      g, rival, on: 0, members: team.map(id => ({ id, hp: maxHp(id), max: maxHp(id) })),
+      get hero() { return this.members[this.on].id; },
+      get max() { return this.members[this.on].max; },
+      get hp() { return this.members[this.on].hp; },
+      set hp(n) { this.members[this.on].hp = n; },
+      hush: 0, burst: 0, burstT: 0, down: 0, lock: false, say: null,
+    };
   }
 
-  function create(a, b, round = 1, wins = [0, 0]) {
-    const theme = STAGES[(round - 1) % STAGES.length];
-    const v = { f: [fighter(a, 0, theme), fighter(b, 1, theme)], heroes: [a, b], round, t: 0, time: ROUND_TIME, state: 'ready', winner: null };
-    v.f.forEach((f, i) => { f.wins = wins[i]; });
-    return v;
+  function create(a, b) {
+    const theme = STAGES[Math.floor(Math.random() * STAGES.length)];
+    return { f: [fighter(a, 0, theme), fighter(b, 1, theme)], theme, t: 0, time: ROUND_TIME, state: 'ready', winner: null, items: [], stars: [], itemT: 300, starT: 900 };
   }
 
   // 這個人現在打得到嗎：受傷後的空檔、衝刺、瞬移、放大招的特寫都打不到
-  const safe = f => { const p = f.g.player; return p.inv > 0 || p.dash > 0 || p.blink > 0 || !!(f.g.ult && f.g.ult.t < 48); };
+  const safe = f => { const p = f.g.player; return f.down > 0 || p.inv > 0 || p.dash > 0 || p.blink > 0 || !!(f.g.ult && f.g.ult.t < 48); };
   const freezing = f => f.g.ult && f.g.ult.t < 48;
 
   function place(me, foe) {
@@ -9989,7 +10205,7 @@
     p.inv = big ? 22 : 7;
     // 兩秒內被打掉四分之一以上：彈開並給一段無敵，免得被連到死
     foe.burst += dmg; foe.burstT = 120;
-    if (foe.burst > foe.max * 0.24) { foe.burst = 0; p.inv = 66; p.vx = dir * 5; p.vy = -3.4; }
+    if (foe.burst > foe.max * 0.3) { foe.burst = 0; p.inv = 66; p.vx = dir * 5; p.vy = -3.4; }
     return dmg;
   }
 
@@ -10000,14 +10216,86 @@
     return out;
   };
 
+  // 上＋K、下＋K：對打才有的招式。這裡把按鍵吃掉，原本的 K 不會一起放出來
+  function extraMove(f, input) {
+    if (!input.skill) { f.lock = false; return input; }
+    const way = input.up ? 'up' : input.down ? 'down' : null;
+    if (!f.lock && !way) return input;
+    const out = Object.assign({}, input, { skill: false });
+    if (f.lock) return out;
+    f.lock = true;
+    const g = f.g, p = g.player;
+    if (p.spin || p.blink || p.slide || p.slam || p.lock || g.ult) return out;
+    if (p.mp < MOVE_MP) { g.events.push({ type: 'deny' }); return out; }
+    p.mp -= MOVE_MP;
+    const heal = VS.cast(g, f.hero, way, f.rival) || 0;
+    f.hp = Math.min(f.max, f.hp + heal);
+    f.say = { text: VS.MOVES[f.hero][way].name, t: 50 };
+    return out;
+  }
+
+  // 倒下的人退場，下一個從上面跳進來
+  function bringIn(f) {
+    const g = f.g, p = g.player;
+    f.on = f.members.findIndex(m => m.hp > 0);
+    CORE.setHero(g, f.hero);
+    Object.assign(p, { hp: g.party[f.hero].hp, mp: Math.max(40, g.party[f.hero].mp), y: 3 * TILE, vx: 0, vy: 0, inv: 100, atk: 0, cd: 0, spin: 0, blink: 0, slide: 0, slam: 0, charge: 0, dash: 0, lock: 0, hurt: 0, swapCd: SWAP_CD, down: false });
+    g.zones = []; g.delayed = []; g.ult = null;
+    f.hush = 0; f.burst = 0;
+    g.events.push({ type: 'swap', x: p.x + p.w / 2, y: p.y + p.h / 2 });
+  }
+
+  const touching = (p, x, y, rx, ry) => Math.abs(cx(p) - x) < rx && Math.abs(p.y + p.h - y) < ry;
+
+  // 場地本身：彈跳板、掉下來的道具、定時的墜星
+  function stage(v) {
+    for (const f of v.f) {
+      const p = f.g.player;
+      if (f.down) continue;
+      if (p.vy >= 0 && PADS.some(x => touching(p, x, FLOOR, 12, 4))) {
+        p.vy = -7.4; p.onGround = false; p.airJump = true; p.airDash = true;
+        f.g.events.push({ type: 'pogo', x: cx(p), y: FLOOR });
+      }
+      for (let i = v.items.length - 1; i >= 0; i--) {
+        const it = v.items[i];
+        if (!touching(p, it.x, it.y, 11, 22)) continue;
+        if (it.kind === 'heart') f.hp = Math.min(f.max, f.hp + 40);
+        else if (it.kind === 'star') f.g.oath = Math.min(100, f.g.oath + 40);
+        else p.mp = 100;
+        f.say = { text: { heart: '生命 +40', star: '誓約 +40', flask: '魔力全滿' }[it.kind], t: 50 };
+        f.g.events.push({ type: 'coin', x: it.x, y: it.y - 8 });
+        v.items.splice(i, 1);
+      }
+    }
+    if (--v.itemT <= 0) {
+      v.itemT = 420;
+      const free = SPOTS.filter(s => !v.items.some(it => it.x === s.x && it.y === s.y));
+      if (v.items.length < 2) v.items.push(Object.assign({ kind: ITEMS[Math.floor(Math.random() * ITEMS.length)] }, free[Math.floor(Math.random() * free.length)]));
+    }
+    // 墜星：兩個人腳下各一顆，再隨機一顆；先亮警告再落下，誰站在裡面誰挨
+    if (--v.starT <= 0) {
+      v.starT = 900;
+      const at = v.f.map(f => cx(f.g.player)).concat((2 + Math.random() * (W - 4)) * TILE);
+      for (const x of at) v.stars.push({ x, t: 0 });
+    }
+    for (let i = v.stars.length - 1; i >= 0; i--) {
+      const s = v.stars[i];
+      if (++s.t === 70) for (const f of v.f) {
+        const p = f.g.player;
+        if (safe(f) || Math.abs(cx(p) - s.x) > 18) continue;
+        f.hp = Math.max(0, f.hp - 30);
+        p.vy = -4; p.hurt = 14; p.lock = 9; p.inv = 40;
+        f.g.events.push({ type: 'hurt', x: p.x, y: p.y });
+      }
+      if (s.t > 90) v.stars.splice(i, 1);
+    }
+  }
+
   function step(v, inputs) {
     v.t++;
     if (v.state === 'ready') { if (v.t >= READY) { v.state = 'fight'; v.t = 0; } return v; }
     if (v.state === 'over') return v;
-    if (v.state === 'ko' && v.t >= KO) {
-      if (v.f.some(f => f.wins >= WINS)) { v.state = 'over'; v.t = 0; return v; }
-      return Object.assign(v, create(v.heroes[0], v.heroes[1], v.round + 1, v.f.map(f => f.wins)));
-    }
+    if (v.state === 'ko' && v.t >= KO) { v.state = 'over'; v.t = 0; return v; }
     const fighting = v.state === 'fight';
     // 一邊在放大招特寫時，另一邊整個停住
     const frozen = i => !freezing(v.f[i]) && freezing(v.f[1 - i]);
@@ -10015,27 +10303,44 @@
     const held = [0, 1].map(frozen);
     v.f.forEach((f, i) => {
       if (held[i]) return;
-      CORE.step(f.g, fighting ? clean(f, inputs[i] || {}) : {});
-      const p = f.g.player;
-      f.g.oath = Math.min(100, f.g.oath + 0.015);
+      const g = f.g;
+      let input = fighting && !f.down ? clean(f, inputs[i] || {}) : {};
+      if (fighting && !f.down) input = extraMove(f, input);
+      // 倒下的不能換上場
+      for (const m of f.members) g.party[m.id].hp = m.hp > 0 ? Math.max(1, m.hp) : 0;
+      CORE.step(g, input);
+      const p = g.player, now = f.members.findIndex(m => m.id === CORE.heroId(g));
+      if (now >= 0 && now !== f.on) { f.on = now; f.hush = 0; f.burst = 0; p.swapCd = SWAP_CD; }
+      g.oath = Math.min(100, g.oath + 0.015);
       p.mp = Math.min(100, p.mp + 0.11);
       if (f.hush) f.hush--;
+      if (f.say && !--f.say.t) f.say = null;
       if (f.burstT && !--f.burstT) f.burst = 0;
     });
     v.f.forEach((f, i) => { if (!held[i] && fighting) transfer(v, f, v.f[1 - i], from[i]); else f.rival.hp = HUGE; });
     if (!fighting) return v;
+    if (!held[0] && !held[1]) stage(v);
     v.time--;
+    v.f.forEach((f, i) => {
+      if (f.down) { if (!--f.down) bringIn(f); return; }
+      if (f.hp > 0 || !f.members.some(m => m.hp > 0)) return;
+      f.down = DOWN;
+      f.g.player.down = true;
+      const other = v.f[1 - i];
+      if (other.hp > 0) other.hp = Math.min(other.max, other.hp + Math.round(other.max * 0.15)); // 打倒一個喘口氣
+    });
+    const left = f => f.members.reduce((s, m) => s + Math.max(0, m.hp), 0);
     const [a, b] = v.f;
-    if (a.hp <= 0 || b.hp <= 0 || v.time <= 0) {
-      const ra = a.hp / a.max, rb = b.hp / b.max;
-      v.winner = ra === rb ? null : ra > rb ? 0 : 1;
-      if (v.winner !== null) v.f[v.winner].wins++;
+    if (!left(a) || !left(b) || v.time <= 0) {
+      const share = f => left(f) / f.members.reduce((s, m) => s + m.max, 0);
+      v.winner = share(a) === share(b) ? null : share(a) > share(b) ? 0 : 1;
       v.state = 'ko'; v.t = 0;
+      for (const f of v.f) if (!left(f)) f.g.player.down = true;
     }
     return v;
   }
 
-  const VERSUS = { FIGHTERS, POWER, WINS, W, H, maxHp, create, step };
+  const VERSUS = { FIGHTERS, POWER, TEAM, PADS, W, H, maxHp, create, step, stage };
   if (node) module.exports = VERSUS; else root.VERSUS = VERSUS;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -10046,7 +10351,7 @@
 (function (root) {
   const node = typeof module !== 'undefined' && module.exports;
   const VERSUS = node ? require('./versus.js') : root.VERSUS;
-  const KEYS = ['left', 'right', 'up', 'down', 'jump', 'attack', 'skill', 'ult', 'dash'];
+  const KEYS = ['left', 'right', 'up', 'down', 'jump', 'attack', 'skill', 'ult', 'dash', 'swap', 'c1', 'c2', 'c3'];
   const pack = input => KEYS.reduce((m, k, i) => m | (input[k] ? 1 << i : 0), 0);
   const unpack = m => Object.fromEntries(KEYS.map((k, i) => [k, !!(m & (1 << i))]));
   const SYNC = 30;
@@ -10064,19 +10369,21 @@
     for (let f = 0; f < delay; f++) { s.mine.set(f, 0); s.theirs.set(f, 0); }
 
     // 對得起來的幾個數字。兩邊瀏覽器的浮點運算可能差一點點，以開房的人為準
-    const snap = () => [s.v.round, s.v.time].concat(...s.v.f.map(f => [f.hp, f.g.player.x, f.g.player.y, f.g.player.mp, f.g.oath]));
+    // 第一個數字是兩邊場上各是誰，不一樣就先不修
+    const snap = () => [s.v.f[0].on * 10 + s.v.f[1].on, s.v.time].concat(...s.v.f.map(f => [...f.members.map(m => m.hp), f.g.player.x, f.g.player.y, f.g.player.mp, f.g.oath]));
     const correct = () => {
       for (const [frame, theirs] of s.fixes) {
         const mine = s.marks.get(frame);
         if (!mine) continue;
         s.fixes.delete(frame); s.marks.delete(frame);
-        if (mine[0] !== theirs[0] || s.v.round !== theirs[0]) continue;
+        if (mine[0] !== theirs[0] || snap()[0] !== theirs[0]) continue;
         const d = theirs.map((n, i) => n - mine[i]);
         if (d.every(n => Math.abs(n) < 0.001)) continue;
         s.v.time += d[1];
         s.v.f.forEach((f, i) => {
-          const [hp, x, y, mp, oath] = d.slice(2 + i * 5, 7 + i * 5), p = f.g.player;
-          f.hp += hp; p.x += x; p.y += y; p.mp += mp; f.g.oath += oath;
+          const [a, b, c, x, y, mp, oath] = d.slice(2 + i * 7, 9 + i * 7), p = f.g.player;
+          [a, b, c].forEach((n, j) => { f.members[j].hp += n; });
+          p.x += x; p.y += y; p.mp += mp; f.g.oath += oath;
         });
       }
     };
@@ -16484,12 +16791,12 @@
 // 連線對打的畫面：開房間、輸入代碼、選角、血條。比賽本身在 versus.js，同步在 netplay.js。
 // game.js 把畫圖和特效需要的東西交進來（kit），這裡不直接碰冒險模式的狀態。
 (function (root) {
-  const { RENDER: R, CORE, ROSTER, VERSUS, NET, AUDIO, PORTRAIT, VIEW, FX, MOVEART } = root;
+  const { RENDER: R, CORE, ROSTER, VERSUS, VSMOVES, NET, AUDIO, PORTRAIT, VIEW, FX, MOVEART } = root;
   const { UW, UH } = R;
 
   const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) >>> 0; return h.toString(36); };
   // 兩邊的版本不同會越打越不一樣，連上時先對一下
-  const VERSION = () => hash([CORE.step, VERSUS.step, VERSUS.create, NET.session].map(String).join('') + JSON.stringify([VERSUS.POWER, CORE.CHARS, CORE.WEAPONS]) + Object.values(root.MOVES.ULT).join('') + Object.values(root.MOVES.SKILL).join(''));
+  const VERSION = () => hash([CORE.step, VERSUS.step, VERSUS.create, VERSUS.stage, VSMOVES.cast, ...Object.values(VSMOVES.MOVES).flatMap(m => [m.up.run, m.down.run]), NET.session].map(String).join('') + JSON.stringify([VERSUS.POWER, CORE.CHARS, CORE.WEAPONS]) + Object.values(root.MOVES.ULT).join('') + Object.values(root.MOVES.SKILL).join(''));
 
   function create(kit) {
     let L = null; // 目前的連線狀態
@@ -16503,7 +16810,7 @@
 
     function start(code) {
       const host = !code;
-      Object.assign(L, { step: host ? 'making' : 'connecting', side: host ? 0 : 1, code: code || '', rtt: null, me: { sel: host ? 0 : 1, ready: false }, foe: { sel: host ? 1 : 0, ready: false, seen: false }, msg: '' });
+      Object.assign(L, { step: host ? 'making' : 'connecting', side: host ? 0 : 1, code: code || '', rtt: null, me: { sel: host ? 0 : 1, team: [], ready: false }, foe: { sel: host ? 1 : 0, team: [], ready: false, seen: false }, msg: '' });
       L.net = NET.connect(code, {
         code: made => { L.code = made; L.step = 'wait'; },
         open: () => { L.step = 'pick'; AUDIO.play('levelup'); send({ t: 'hello', v: VERSION() }); send({ t: 'ping', at: performance.now() }); },
@@ -16516,8 +16823,11 @@
       if (m.t === 'in' || m.t === 'sync') { if (L.match) L.match.receive(m); else (L.early = L.early || []).push(m); return; }
       if (m.t === 'hello' && m.v !== VERSION()) return fail('兩邊的遊戲版本不一樣，雙方都重新整理網頁再試');
       if (m.t === 'ping') send({ t: 'pong', at: m.at });
-      if (m.t === 'pong') L.rtt = performance.now() - m.at;
-      if (m.t === 'pick' && VERSUS.FIGHTERS[m.sel]) Object.assign(L.foe, { sel: m.sel, ready: !!m.ready, seen: true });
+      if (m.t === 'pong') L.rtt = Math.min(performance.now() - m.at, L.rtt == null ? Infinity : L.rtt);
+      if (m.t === 'pick' && VERSUS.FIGHTERS[m.sel] && Array.isArray(m.team)) {
+        const team = [...new Set(m.team.filter(id => VERSUS.FIGHTERS.includes(id)))].slice(0, VERSUS.TEAM);
+        Object.assign(L.foe, { sel: m.sel, team, ready: team.length === VERSUS.TEAM, seen: true });
+      }
       if (m.t === 'start') begin(m);
       if (m.t === 'again') { L.foeAgain = true; rematch(); }
       tryStart();
@@ -16526,7 +16836,7 @@
     // 兩邊都按了確定，由開房間的人發號施令
     function tryStart() {
       if (!L || L.side !== 0 || L.step !== 'pick' || !L.me.ready || !L.foe.ready || L.match) return;
-      const msg = { t: 'start', heroes: [VERSUS.FIGHTERS[L.me.sel], VERSUS.FIGHTERS[L.foe.sel]], seed: 1 + Math.floor(Math.random() * 1e9), delay: Math.max(3, Math.min(20, Math.ceil((L.rtt || 100) / 2 / 16.7) + 2)) };
+      const msg = { t: 'start', heroes: [L.me.team, L.foe.team], seed: 1 + Math.floor(Math.random() * 1e9), delay: Math.max(3, Math.min(20, Math.ceil((L.rtt || 100) / 2 / 16.7) + 2)) };
       send(msg); begin(msg);
     }
 
@@ -16540,7 +16850,7 @@
 
     function rematch() {
       if (!L.again || !L.foeAgain) return;
-      L.match = null; L.early = []; L.step = 'pick'; L.me.ready = L.foe.ready = false; L.again = L.foeAgain = false;
+      L.match = null; L.early = []; L.step = 'pick'; L.me.ready = L.foe.ready = false; L.me.team = []; L.foe.team = []; L.again = L.foeAgain = false;
       kit.setMode('net');
     }
 
@@ -16573,10 +16883,13 @@
       } else if (L.step === 'pick') {
         if (back) return leave();
         const n = VERSUS.FIGHTERS.length, move = { left: -1, right: 1, up: -6, down: 6 }[k];
-        if (move && !L.me.ready) { L.me.sel = (L.me.sel + move + n) % n; blip(); }
-        else if (confirm) { L.me.ready = !L.me.ready; blip(); }
-        else return;
-        send({ t: 'pick', sel: L.me.sel, ready: L.me.ready });
+        if (move) { L.me.sel = (L.me.sel + move + n) % n; blip(); }
+        else if (confirm) { // 按一下加進隊伍，再按一下拿掉；湊滿三隻就算準備好
+          const id = VERSUS.FIGHTERS[L.me.sel], at = L.me.team.indexOf(id);
+          if (at >= 0) L.me.team.splice(at, 1); else if (L.me.team.length < VERSUS.TEAM) L.me.team.push(id);
+          L.me.ready = L.me.team.length === VERSUS.TEAM; blip();
+        } else return;
+        send({ t: 'pick', sel: L.me.sel, team: L.me.team });
         tryStart();
       } else if (L.step === 'fight') {
         if (back) { if (L.quit > 0) return leave(); L.quit = 150; }
@@ -16616,11 +16929,11 @@
       backdrop('連線對打');
       const dots = '.'.repeat(1 + Math.floor(tick / 20) % 3);
       if (L.step === 'menu') {
-        center('兩個人各用自己的電腦，三戰兩勝', 48, 8, '#b9c3d6');
+        center('兩個人各用自己的電腦，各選三隻輪流上場', 48, 8, '#b9c3d6');
         R.panel(132, 70, 120, 58);
         ['開房間', '加入房間', '返回'].forEach((n, i) => center((L.sel === i ? '▶ ' : '　') + n, 82 + i * 17, 10.5, L.sel === i ? '#ffe08a' : '#f4f0e8'));
         center(['拿一組代碼傳給朋友', '輸入朋友給你的代碼', '回標題畫面'][L.sel], 146, 7.5, '#ffe08a');
-        center('用冒險模式的按鍵：A D 移動、空白跳、J 攻擊、K 技能、U 大招、L 衝刺', 178, 7, '#b9c3d6');
+        center('J 攻擊、K 技能、上＋K／下＋K 另外兩招、U 大招、L 衝刺、1 2 3 換人', 178, 7, '#b9c3d6');
         center('雙方會直接連線（看得到彼此的 IP），只和認識的人玩。有些學校、公司網路連不上', 190, 6, '#8a83b0');
       } else if (L.step === 'making') center(`開房間中${dots}`, 100, 10, '#f4f0e8');
       else if (L.step === 'wait') {
@@ -16641,29 +16954,69 @@
     }
 
     function pickScreen(tick) {
+      if (tick % 45 === 0) send({ t: 'ping', at: performance.now() }); // 多量幾次取最低的
       R.text(L.rtt == null ? '' : `延遲 ${Math.round(L.rtt)} ms`, UW - 8, 10, { size: 6.5, align: 'right', color: '#8a83b0' });
       VERSUS.FIGHTERS.forEach((id, i) => {
-        const x = 8 + (i % 6) * 62, y = 32 + Math.floor(i / 6) * 34, mine = i === L.me.sel, theirs = L.foe.seen && i === L.foe.sel;
-        R.rect(x, y, 58, 31, mine ? '#ffe08a' : theirs ? '#ff6a7a' : '#140f20');
-        R.rect(x + 1, y + 1, 56, 29, '#3a3458');
-        kit.headFit(id, x + 3, y + 5, 22);
-        R.text(nameOf(id), x + 41, y + 12, { size: 6.5, align: 'center', color: kit.colors[id] });
-        R.text(mine && theirs ? '你・對方' : mine ? '你' : theirs ? '對方' : CORE.CHARS[CORE.kitOf(id)].role, x + 41, y + 22, { size: 5.5, align: 'center', color: mine ? '#ffe08a' : theirs ? '#ff8d9a' : '#8a83b0' });
+        const x = 8 + (i % 6) * 62, y = 30 + Math.floor(i / 6) * 31, cur = i === L.me.sel, at = L.me.team.indexOf(id);
+        R.rect(x, y, 58, 28, cur ? '#ffe08a' : at >= 0 ? '#9ff58a' : '#140f20');
+        R.rect(x + 1, y + 1, 56, 26, at >= 0 ? '#2c4a3a' : '#3a3458');
+        kit.headFit(id, x + 3, y + 4, 20);
+        R.text(nameOf(id), x + 40, y + 11, { size: 6.5, align: 'center', color: kit.colors[id] });
+        R.text(at >= 0 ? `第 ${at + 1} 棒` : CORE.CHARS[CORE.kitOf(id)].role, x + 40, y + 20, { size: 5.5, align: 'center', color: at >= 0 ? '#9ff58a' : '#8a83b0' });
       });
-      const id = VERSUS.FIGHTERS[L.me.sel], info = CORE.CHARS[id];
-      R.panel(8, 104, 368, 72);
-      head(id, 13, 108, 62);
-      R.text(`${info.role}　${info.name}`, 82, 115, { size: 9, bold: true, color: kit.colors[id] });
-      R.text(`生命 ${VERSUS.maxHp(id)}`, 368, 115, { size: 7, align: 'right', color: '#9ff58a' });
-      let y = 129;
-      for (const [key, value] of [['K', `${info.skill}　${info.kText}`], ['U', `${info.ult}　${info.uText}`]]) {
-        R.text(key, 82, y, { size: 6.5, color: '#c9a7f0' });
-        R.wrap(value, 262, 7).forEach(line => { R.text(line, 96, y, { size: 7 }); y += 9; });
-        y += 3;
-      }
-      center(L.me.ready ? '準備好了！（空白 取消）' : '← → ↑ ↓ 選角　空白 確定', 188, 8, L.me.ready ? '#9ff58a' : '#f4f0e8', { bold: true });
+      const id = VERSUS.FIGHTERS[L.me.sel], info = CORE.CHARS[id], extra = VSMOVES.MOVES[id];
+      R.panel(8, 94, 368, 76);
+      head(id, 13, 100, 56);
+      R.text(`${info.role}　${info.name}`, 76, 105, { size: 9, bold: true, color: kit.colors[id] });
+      R.text(`生命 ${VERSUS.maxHp(id)}`, 368, 105, { size: 7, align: 'right', color: '#9ff58a' });
+      [['K', info.skill], ['上K', `${extra.up.name}　${extra.up.text}`], ['下K', `${extra.down.name}　${extra.down.text}`], ['U', info.ult]].forEach(([key, value], i) => {
+        R.text(key, 76, 118 + i * 12, { size: 6.5, color: '#c9a7f0' });
+        R.text(value, 96, 118 + i * 12, { size: 7 });
+      });
+      const row = (label, team, y, color) => {
+        R.text(label, 10, y, { size: 7, color });
+        for (let i = 0; i < VERSUS.TEAM; i++) {
+          R.rect(34 + i * 22, y - 9, 18, 18, '#140f20'); R.rect(35 + i * 22, y - 8, 16, 16, '#2a2442');
+          if (team[i]) kit.headFit(team[i], 35 + i * 22, y - 8, 16);
+        }
+      };
+      row('你', L.me.team, 184, '#ffe08a');
+      row('對方', L.foe.team, 204, '#ff8d9a');
+      center(L.me.ready ? '準備好了！' : `空白 選／取消（還差 ${VERSUS.TEAM - L.me.team.length} 隻）`, 184, 8, L.me.ready ? '#9ff58a' : '#f4f0e8', { bold: true });
       center(L.foe.ready ? '對方準備好了' : '對方還在選', 200, 7, L.foe.ready ? '#9ff58a' : '#8a83b0');
-      center('Esc 離開', 210, 6, '#8a83b0');
+      R.text('Esc 離開', UW - 8, 204, { size: 6, align: 'right', color: '#8a83b0' });
+    }
+
+    // 場地上的彈跳板、道具、墜星。(wx, wy) 是世界座標，camY 是鏡頭高度
+    function field(v, camY, tick) {
+      const k = UW / R.VW, rect = (wx, wy, w, h, c) => R.rect(wx * k, (wy - camY) * k, w * k, h * k, c);
+      const floor = 14 * 16;
+      for (const x of VERSUS.PADS) {
+        rect(x - 12, floor - 3, 24, 3, '#140f20'); rect(x - 10, floor - 3, 20, 2, '#6affd8');
+        for (let i = 0; i < 3; i++) rect(x - 1, floor - 8 - ((tick / 3 + i * 6) % 18), 2, 3, 'rgba(106,255,216,0.7)');
+      }
+      for (const it of v.items) {
+        const y = it.y - 10 + Math.sin(tick / 9 + it.x) * 2;
+        const color = { heart: '#ff6a7a', star: '#ffe08a', flask: '#4fb4ff' }[it.kind];
+        rect(it.x - 6, y - 6, 12, 12, 'rgba(255,255,255,0.16)'); rect(it.x - 5, y - 5, 10, 10, '#140f20'); rect(it.x - 4, y - 4, 8, 8, color);
+        R.text({ heart: '＋', star: '★', flask: '魔' }[it.kind], it.x * k, (y - camY) * k, { size: 5, align: 'center', color: '#140f20', bold: true });
+      }
+      for (const s of v.stars) {
+        if (s.t < 70) {
+          const on = s.t % 14 < 8;
+          rect(s.x - 18, floor - 2, 36, 2, on ? '#ff6a5a' : '#8a2a3a');
+          rect(s.x - 1, camY, 2, floor - camY, `rgba(255,106,90,${on ? 0.3 : 0.12})`);
+          R.text('！', s.x * k, (floor - 12 - camY) * k, { size: 9, align: 'center', color: '#ff8d7c', bold: true });
+        } else {
+          const w = Math.max(2, 36 - (s.t - 70) * 1.7);
+          rect(s.x - w / 2, camY, w, floor - camY, 'rgba(154,90,224,0.55)'); rect(s.x - w / 6, camY, w / 3, floor - camY, '#fff3b0');
+          if (s.t < 80) { const y = camY + (floor - camY) * (s.t - 69) / 10; rect(s.x - 7, y - 14, 14, 14, '#140f20'); rect(s.x - 5, y - 12, 10, 10, '#c9a7f0'); }
+        }
+      }
+      for (const f of v.f) {
+        const p = f.g.player;
+        if (f.say && !f.down) R.text(f.say.text, (p.x + p.w / 2) * k, (p.y - camY - 30) * k, { size: 7, bold: true, align: 'center', color: '#fff3b0', stroke: '#140f20' });
+      }
     }
 
     function hud(v) {
@@ -16678,28 +17031,33 @@
         draw(18, 2, p.mp / 100, '#4fb4ff');
         draw(23, 2, f.g.oath / 100, f.g.oath >= 100 && v.t % 20 < 10 ? '#ffffff' : '#c9a7f0');
         R.text(`${nameOf(f.hero)}${i === L.side ? '（你）' : ''}`, right ? x + 126 : x, 32, { size: 7, bold: true, align: right ? 'right' : 'left', color: kit.colors[f.hero] });
-        for (let w = 0; w < VERSUS.WINS; w++) R.rect(right ? x + w * 8 : x + 120 - w * 8, 30, 5, 5, w < f.wins ? '#ffe08a' : '#3a3458');
-        if (f.hush) R.text('呱！', right ? x : x + 90, 32, { size: 7, bold: true, color: '#9ff58a' });
+        // 三個人的小頭像：按幾換誰、還剩多少血
+        f.members.forEach((m, j) => {
+          const mx = right ? UW - 24 - j * 20 : 6 + j * 20, my = 38;
+          R.rect(mx, my, 18, 22, j === f.on ? '#ffe08a' : '#140f20'); R.rect(mx + 1, my + 1, 16, 20, m.hp > 0 ? '#3a3458' : '#1c1826');
+          if (m.hp > 0) kit.headFit(m.id, mx + 1, my + 1, 16); else R.text('✕', mx + 9, my + 9, { size: 8, align: 'center', color: '#ff6a5a' });
+          R.rect(mx + 1, my + 18, 16 * Math.max(0, m.hp) / m.max, 3, '#62d86a');
+          if (i === L.side) R.text(String(j + 1), mx + 9, my + 27, { size: 5.5, align: 'center', color: '#b9c3d6' });
+        });
+        if (f.hush) R.text('呱！', right ? x : x + 100, 32, { size: 7, bold: true, color: '#9ff58a' });
       });
       R.panel(UW / 2 - 17, 4, 34, 24);
-      center(String(Math.ceil(v.time / 60)), 16, 12, v.time < 600 ? '#ff8d7c' : '#f4f0e8', { bold: true });
+      center(String(Math.ceil(v.time / 60)), 16, v.time >= 6000 ? 10 : 12, v.time < 600 ? '#ff8d7c' : '#f4f0e8', { bold: true });
       const big = (text, color, size = 26) => center(text, 76, size, color, { bold: true, stroke: '#140f20' });
-      if (v.state === 'ready') big(v.t < 62 ? `第 ${v.round} 回合` : '開始！', '#ffe08a');
-      else if (v.state === 'ko') {
-        big(v.time <= 0 ? '時間到' : 'K.O.', '#ff8d7c');
-        center(v.winner === null ? '平手' : `${nameOf(v.f[v.winner].hero)} 拿下這回合`, 100, 9, '#f4f0e8');
-      } else if (v.state === 'over') {
-        const won = v.f[L.side].wins > v.f[1 - L.side].wins;
+      if (v.state === 'ready') big(v.t < 62 ? '三對三' : '開始！', '#ffe08a');
+      else if (v.state === 'ko') big(v.time <= 0 ? '時間到' : 'K.O.', '#ff8d7c');
+      else if (v.state === 'over') {
+        const won = v.winner === L.side;
         R.rect(0, 56, UW, 70, 'rgba(8,5,18,0.82)');
-        big(won ? '勝利！' : '落敗', won ? '#ffe08a' : '#9fd0ff');
-        center(L.again ? '等對方按再一場…' : L.foeAgain ? '對方想再一場！按空白接受' : '空白 再一場　Esc 離開', 108, 8, '#f4f0e8');
-      }
+        big(v.winner === null ? '平手' : won ? '勝利！' : '落敗', won ? '#ffe08a' : '#9fd0ff');
+        center(L.again ? '等對方按再一場…' : L.foeAgain ? '對方想再一場！按空白接受' : '空白 再一場（重新選角）　Esc 離開', 108, 8, '#f4f0e8');
+      } else if (v.f.some(f => f.down)) center('換下一位！', 76, 12, '#ffe08a', { bold: true, stroke: '#140f20' });
       if (L.match.wait > 30) center('等待對方…', 130, 9, '#ffa03a', { stroke: '#140f20' });
       if (L.quit > 0) center('再按一次 Esc 離開對戰', 205, 8, '#ffa03a', { stroke: '#140f20' });
     }
 
     return {
-      open, press, typing, paste, update, menuScreen, hud, VERSION,
+      open, press, typing, paste, update, menuScreen, field, hud, VERSION,
       get match() { return L && L.match; },
       get state() { return L; },
     };
@@ -18905,7 +19263,8 @@
     R.present(sx, sy);
     for (const n of nums) R.text(n.text, n.x * K, (n.y - VS_CAM - n.t * 0.32) * K, { size: n.size * 0.8, align: 'center', color: n.color, stroke: n.stroke });
     const me = match.v.f[match.side].g.player;
-    R.text('▼', (me.x + me.w / 2) * K, (me.y - VS_CAM - 20) * K, { size: 6, align: 'center', color: '#ffe08a' });
+    if (!match.v.f[match.side].down) R.text('▼', (me.x + me.w / 2) * K, (me.y - VS_CAM - 20) * K, { size: 6, align: 'center', color: '#ffe08a' });
+    versus.field(match.v, VS_CAM, tick);
     versus.hud(match.v);
     if (cutin) { g = (a.g.ult ? a : b2).g; cutinBanner(); g = null; }
   }
