@@ -4332,16 +4332,6 @@
     };
   }
 
-  // 劍譜（位置表在 versus-moves.js，用到地圖時才拿）
-  for (const id in MAPS) {
-    const make = MAPS[id];
-    MAPS[id] = () => {
-      const m = make(), VS = root.VSMOVES || (typeof require !== 'undefined' ? require('./versus-moves.js') : null);
-      for (const [book, [map, x, y]] of Object.entries(VS ? VS.SPOTS : {})) if (map === id) { const [kit, way] = book.split(':'); m.add('manual', x, y, { kit, way }); }
-      return m;
-    };
-  }
-
   root.WORLD = { TILE, MAPS, INNER, VAULTS, RIDE };
   if (typeof module !== 'undefined') module.exports = root.WORLD;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -5555,7 +5545,8 @@
     cost: 80,        // 抽一次的金幣
     rate: 0.08,      // 抽到夥伴的機率
     pity: 15,        // 連續沒抽到，第幾抽必中
-    // 沒抽到夥伴時的安慰獎（權重加起來不必是 100）
+    skill: 0.25,     // 抽到新招式的機率（招式抽完就沒有這一格）
+    // 沒抽到夥伴和招式時的安慰獎（權重加起來不必是 100）
     consolation: [
       { id: 'potion', name: '治癒藥水', weight: 35 },
       { id: 'dust', name: '月塵 ×3', weight: 30 },
@@ -5566,18 +5557,28 @@
   // 還能抽到誰（擁有的、劇情還沒遇到的都不在籤筒裡）
   const pool = g => GUEST_IDS.filter(id => GUESTS[id].draw && !g.stats.guests[id] && (!GUESTS[id].after || g.flags[GUESTS[id].after]));
 
-  // 抽一次。回傳 { ok:false, why } 或 { ok:true, guest } 或 { ok:true, prize }
+  // 主角的額外招式（內容在 versus-moves.js）。還沒入隊的人，招式先不進籤筒
+  const SKILLS = ['knight:whirl', 'knight:guard', 'witch:chain', 'witch:orbs', 'archer:pierce', 'archer:snare', 'rogue:boomer', 'rogue:mist'];
+  const joined = (g, c) => c === 'knight' || (!g.flags.alone && (c === 'witch' ? !!g.flags.prologue_done : !!g.flags[`join_${c}`] && !g.flags[`${c}_gone`]));
+  const skillPool = g => SKILLS.filter(id => !g.stats.skills[id] && joined(g, id.split(':')[0]));
+
+  // 抽一次。回傳 { ok:false, why } 或 { ok:true, guest } 或 { ok:true, skill } 或 { ok:true, prize }
   function draw(g, rng = Math.random) {
-    const st = g.stats, list = pool(g);
-    if (!list.length) return { ok: false, why: 'empty' };
+    const st = g.stats, list = pool(g), skills = skillPool(g);
+    if (!list.length && !skills.length) return { ok: false, why: 'empty' };
     if (st.coins < GACHA.cost) return { ok: false, why: 'coins' };
     st.coins -= GACHA.cost;
-    st.pity++;
-    if (st.pity >= GACHA.pity || rng() < GACHA.rate) {
+    if (list.length) st.pity++;
+    if (list.length && (st.pity >= GACHA.pity || rng() < GACHA.rate)) {
       const id = list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
       st.pity = 0;
       st.guests[id] = true;
       return { ok: true, guest: id };
+    }
+    if (skills.length && rng() < GACHA.skill / (list.length ? 1 - GACHA.rate : 1)) {
+      const id = skills[Math.min(skills.length - 1, Math.floor(rng() * skills.length))];
+      st.skills[id] = true;
+      return { ok: true, skill: id };
     }
     let r = rng() * GACHA.consolation.reduce((s, c) => s + c.weight, 0), prize = GACHA.consolation[0];
     for (const c of GACHA.consolation) { prize = c; if ((r -= c.weight) < 0) break; }
@@ -5589,15 +5590,15 @@
 
   // ---------- 轉盤 ----------
   // 扇形的大小就是實際機率。回傳 [{ id, from, to }]，一圈是 0～1；要在抽之前算好
-  const WHEEL = ['guest', 'potion', 'dust', 'coins', 'potion', 'dust', 'coins', 'potion', 'dust', 'coins'];
+  const WHEEL = ['guest', 'potion', 'dust', 'skill', 'coins', 'potion', 'dust', 'coins', 'skill', 'potion', 'coins'];
   function slices(g) {
-    const st = g.stats;
+    const st = g.stats, guest = pool(g).length ? GACHA.rate : 0, skill = skillPool(g).length ? GACHA.skill : 0;
     // 保底的那一次：整盤都是夥伴
-    if (st.pity + 1 >= GACHA.pity) return WHEEL.map((_, i) => ({ id: 'guest', from: i / WHEEL.length, to: (i + 1) / WHEEL.length }));
-    const total = GACHA.consolation.reduce((s, c) => s + c.weight, 0);
-    const size = id => (id === 'guest' ? GACHA.rate : (1 - GACHA.rate) * GACHA.consolation.find(c => c.id === id).weight / total / WHEEL.filter(w => w === id).length);
+    if (guest && st.pity + 1 >= GACHA.pity) return Array.from({ length: 10 }, (_, i) => ({ id: 'guest', from: i / 10, to: (i + 1) / 10 }));
+    const total = GACHA.consolation.reduce((s, c) => s + c.weight, 0), count = id => WHEEL.filter(w => w === id).length;
+    const size = id => (id === 'guest' ? guest : id === 'skill' ? skill / count(id) : (1 - guest - skill) * GACHA.consolation.find(c => c.id === id).weight / total / count(id));
     let at = 0;
-    return WHEEL.map(id => {
+    return WHEEL.filter(id => size(id) > 0).map(id => {
       const from = at;
       at += size(id);
       // 藥水帶滿了會改成退金幣，盤面上也跟著換
@@ -5606,7 +5607,7 @@
   }
   // 指針要停在哪裡：挑一格和抽到的東西相同的，停在格子裡面、不壓線
   function landing(list, result, rng = Math.random) {
-    const want = result.guest ? 'guest' : result.prize.id;
+    const want = result.guest ? 'guest' : result.skill ? 'skill' : result.prize.id;
     const fit = list.filter(s => s.id === want);
     const s = fit[Math.min(fit.length - 1, Math.floor(rng() * fit.length))];
     return s.from + (s.to - s.from) * (0.18 + 0.64 * rng());
@@ -5619,7 +5620,7 @@
     return fresh;
   }
 
-  const ROSTER = { GUESTS, GUEST_IDS, GACHA, pool, draw, slices, landing, unlock };
+  const ROSTER = { GUESTS, GUEST_IDS, GACHA, SKILLS, pool, skillPool, draw, slices, landing, unlock };
   root.ROSTER = ROSTER;
   if (typeof module !== 'undefined') module.exports = ROSTER;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -6409,7 +6410,7 @@
   const newStats = () => ({
     level: 1, xp: 0, coins: 0, potions: 1, charm: 0, whet: 0, shards: 0, feathers: 0,
     weapon: { knight: 'iron', witch: 'oak', archer: 'shortbow', rogue: 'dirk' }, owned: { iron: true, oak: true, shortbow: true, dirk: true }, bag: {},
-    team: CHAR_IDS.slice(), guests: {}, pity: 0, curios: {}, wear: [], manuals: {},
+    team: CHAR_IDS.slice(), guests: {}, pity: 0, curios: {}, wear: [], skills: {}, slots: {},
   });
   // 血量照打法分：騎士厚、弓手中等、魔女和影刃薄。等級不加血；護符和星羽合起來最多 +4，多出來的改加攻擊
   const BASE_HP = { knight: 6, archer: 5, witch: 4, rogue: 4 }, GROW_CAP = 4;
@@ -6476,7 +6477,7 @@
     const base = newStats(), st = g.stats;
     g.stats = Object.assign(newStats(), st, {
       weapon: Object.assign(base.weapon, st.weapon), owned: Object.assign(base.owned, st.owned),
-      team: Array.isArray(st.team) && st.team.length === 4 ? ['knight'].concat(st.team.slice(1)) : base.team, guests: Object.assign({}, st.guests), manuals: Object.assign({}, st.manuals),
+      team: Array.isArray(st.team) && st.team.length === 4 ? ['knight'].concat(st.team.slice(1)) : base.team, guests: Object.assign({}, st.guests), skills: Object.assign({}, st.skills), slots: JSON.parse(JSON.stringify(st.slots || {})),
       curios: Object.assign({}, st.curios), wear: (st.wear || []).filter(id => CURIOS[id] && st.curios && st.curios[id]).slice(0, CURIO_SLOTS),
     });
     g.stats.forge = Object.assign({}, st.forge);
@@ -6584,7 +6585,6 @@
         if (e.unless && g.flags[e.unless]) continue;
         if (e.type === 'item' && (g.got[e.id] || (g.side[e.quest] && g.side[e.quest].s === 'done'))) continue;
         if (e.type === 'shrine' && g.abilities[e.ability]) continue;
-        if (e.type === 'manual' && (g.stats.manuals[`${e.kit}:${e.way}`] || g.trial)) continue;
         if ((e.type === 'shard' || e.type === 'feather') && g.got[e.id]) continue;
         if (e.type === 'mover' || e.type === 'saw') {
           const m = { x0: e.tx * TILE, y0: e.ty * TILE, w: (e.w || 3) * TILE, dx: (e.dx || 0) * TILE, dy: (e.dy || 0) * TILE, period: e.period || 240, off: e.off || 0, vx: 0, vy: 0 };
@@ -7868,10 +7868,6 @@
         emit(g, 'crystal', { x: o.x, y: o.y - 8 });
         continue;
       }
-      if (o.type === 'manual' && !g.transition && !g.trial && !(o.cool > g.time) && hit(p, { x: o.x - 7, y: o.y - 18, w: 14, h: 18 })) {
-        if (!startDrill(g, o)) { o.cool = g.time + 240; emit(g, 'toast', { text: `這本${extra().BOOK[o.kit]}看不懂……要${CHARS[o.kit].role}型的夥伴在才行` }); }
-        continue;
-      }
       if (o.type === 'feather' && hit(p, { x: o.x - 7, y: o.y - 15, w: 14, h: 16 })) {
         g.got[o.id] = true;
         g.objects.splice(i, 1);
@@ -7998,14 +7994,14 @@
     if (press.ult) startUlt(g, input.up);
 
     const way = input.up ? 'up' : input.down ? 'down' : null;
-    if (press.skill && !busy && way && !g.versus && !g.ride && extra().learned(g, heroId(g), way)) {
+    if (press.skill && !busy && way && !g.versus && !g.ride && extra().move(g, heroId(g), way)) {
       if (p.mp < 30) emit(g, 'deny');
       else {
         p.mp -= 30;
-        const hero = heroId(g);
+        const hero = heroId(g), name = extra().move(g, hero, way).name;
         extra().cast(g, hero, way, null, pw);
-        if (extra().drilling(g, hero, way)) g.trial.n++;
-        emit(g, 'extra', { name: extra().MOVES[hero][way].name, x: p.x + p.w / 2, y: p.y });
+        if (g.trial && g.trial.kind === 'drill' && g.trial.way === way) g.trial.n++;
+        emit(g, 'extra', { name, x: p.x + p.w / 2, y: p.y });
       }
     } else if (press.skill && !busy) {
       if (p.mp < 30) emit(g, 'deny');
@@ -8268,20 +8264,15 @@
   }
   const fmtTime = f => `${Math.floor(f / 3600)}:${String(Math.floor(f / 60) % 60).padStart(2, '0')}.${Math.floor((f % 60) / 6)}`;
 
-  // ---------- 練招場：撿到劍譜就進去，放三次學會 ----------
+  // ---------- 練招場：在隊伍畫面換招後可以進去試，放三次就回原地 ----------
   const DRILL_N = 3;
-  // 誰來練：隊上這種打法的人（場上的優先），隊上沒有就找名冊裡的
-  const drillHero = (g, kit) => [heroId(g), ...partyOf(g), ...ownedOf(g)].find(c => kitOf(c) === kit && ownedOf(g).includes(c) && extra().has(c, 'down'));
-  function startDrill(g, o) {
-    const hero = drillHero(g, o.kit);
-    if (!hero) return false;
-    const book = `${o.kit}:${o.way}`;
-    // 上＋K 諾亞不換招，要換別的弓手練
-    const who = extra().has(hero, o.way) ? hero : ownedOf(g).find(c => kitOf(c) === o.kit && extra().has(c, o.way));
-    if (!who) return false;
-    g.trial = { kind: 'drill', book, way: o.way, n: 0, t: 0, over: 0, hits: 0, prev: heroId(g), back: { map: g.mapId, x: o.tx, y: o.ty } };
+  function startDrill(g, hero, way) {
+    if (!canRegroup(g) || g.ride || !ownedOf(g).includes(hero) || !extra().move(g, hero, way)) return false;
+    const p = g.player;
+    const back = { map: g.mapId, x: Math.floor((p.x + p.w / 2) / TILE), y: Math.round((p.y + p.h) / TILE) };
+    g.trial = { kind: 'drill', way, n: 0, t: 0, over: 0, hits: 0, prev: heroId(g), back };
     restParty(g);
-    setHero(g, who); g.player.hp = g.party[who].hp; g.player.mp = 100;
+    setHero(g, hero); g.player.hp = g.party[hero].hp; g.player.mp = 100;
     g.transition = { t: 0, to: 'drill', x: 8, y: 12 };
     emit(g, 'portal');
     return true;
@@ -8291,9 +8282,8 @@
     g.player.mp = 100; // 練招不耗魔力
     if (tr.n < DRILL_N || ++tr.over < 90) return;
     tr.done = true;
-    g.stats.manuals[tr.book] = true;
-    const hero = heroId(g), name = extra().MOVES[hero][tr.way].name, key = tr.way === 'up' ? '↑' : '↓';
-    g.dialog = { i: 0, exit: true, lines: [[hero, `會了！「${name}」——按住 ${key} 再按 K。`], [hero, `和我同一種打法的夥伴也看得懂，各自會使出自己的一招。`]] };
+    const hero = heroId(g), name = extra().move(g, hero, tr.way).name, key = tr.way === 'up' ? '↑' : '↓';
+    g.dialog = { i: 0, exit: true, lines: [[hero, `抓到手感了。「${name}」——按住 ${key} 再按 K。`]] };
     emit(g, 'trialClear');
   }
 
@@ -8421,7 +8411,7 @@
   function endTrial(g) {
     const tr = g.trial;
     g.trial = null; g.dead = 0;
-    if (tr.kind === 'drill') { // 回到撿到劍譜的地方，換回原本那個人
+    if (tr.kind === 'drill') { // 回到原本的地方，換回原本那個人
       setHero(g, partyOf(g).includes(tr.prev) ? tr.prev : 'knight');
       restParty(g);
       loadMap(g, tr.back.map, tr.back.x, tr.back.y);
@@ -9967,16 +9957,16 @@
     TOOLS, CURIOS, CURIO_SLOTS, toggleCurio, potionMax, CANDLES, candlesLit, duelList, ALL_IDS, kitOf, heroId, setHero, ownedOf, setTeam, canRegroup, drawHero, leaveRide, recruit, hasPerk, createGame, newRound, travelMenu, hiddenNear, step, loadMap, serialize, maxHp, xpNeed, power, portalLocked, tileAt,
     ENEMY, SHOP, QUESTS, INPUTS, ABILITY, WEAPONS, LOOT, weaponOf, equip, lootValue,
     countChests, chestsOpened, chestsIn, spawnEnemy, HUNTS, huntOpen, huntCount, poiseOf, BESTIARY, MASTERY, killCount, completion, MILESTONES, legacyFlags, TRAITS, ELEMENTS, REACTIONS, BOSS_WEAPONS, WAVE_WEAPONS, FORGE_COST, forgeLevel, forge,
-    moverAt, CHAR_IDS, CHARS, DIFF, ENTRY_CD, POISE, SEALS, SEAL_COST, sealOwned, sealSlots, sealLevel, toggleSeal, upgradeSeal, BOONS, rankOf, solid, canUse, clueCount, CLUE_TOTAL, RANKS, HOOK_R, partyOf, restParty, fmtTime, bondLv,
+    moverAt, CHAR_IDS, CHARS, DIFF, ENTRY_CD, POISE, SEALS, SEAL_COST, sealOwned, sealSlots, sealLevel, toggleSeal, upgradeSeal, BOONS, rankOf, solid, canUse, clueCount, startDrill, CLUE_TOTAL, RANKS, HOOK_R, partyOf, restParty, fmtTime, bondLv,
   };
   root.CORE = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
-// 每個角色的「上＋K」「下＋K」。主線撿到劍譜、在練招場放三次就學會（同打法的夥伴一起會）；連線對打一開始就能用。
-// 畫面沿用現成的飛行物和區域特效。對打時目標是 rival（傷害由 versus.js 轉給對面），主線打範圍裡的所有敵人。
-// 主線裡會移動自己的招要守規矩：只能從地面起跳、不高過一般跳躍、瞬移要落得了地，才不會變成穿關工具。
+// 上＋K、下＋K 的招式。十二個角色各有兩招，一開始就能用；四位主角另外各有兩招要到月兔籤攤抽，抽到後在隊伍畫面自己裝。
+// 畫面沿用現成的飛行物和區域特效。對打時固定用原本那兩招，目標是 rival（傷害由 versus.js 轉給對面），主線打範圍裡的所有敵人。
+// 主線裡會移動自己的招要守規矩：只能從地面起跳、不高過一般跳躍、瞬移要走得到，才不會變成穿關工具。
 (function (root) {
   const node = typeof module !== 'undefined' && module.exports;
   const CORE = node ? require('./core.js') : root.CORE;
@@ -10013,13 +10003,24 @@
     p.vy = vy; p.onGround = false;
     if (vx !== undefined) p.vx = vx;
   }
+  // 往身後退。lock 期間走路控制不會蓋掉速度；主線只有站在地上才退
+  function retreat(c, speed, frames, vy) {
+    const p = c.p;
+    if (!c.g.versus && !p.onGround) return;
+    if (vy) hop(c, vy);
+    Object.assign(p, { vx: -p.face * speed, lock: frames, momentum: 0 });
+  }
   // 瞬移到 x。主線裡要走得到（不穿牆）而且腳下有地，不然就留在原地
   function warp(c, x) {
     const { g, p } = c;
     if (g.versus) { p.x = x; return true; }
     const was = p.x, floor = p.y + p.h;
     CORE.TOOLS.moveX(g, p, x - p.x);
-    if (CORE.TOOLS.floorAt(g, cx(p), floor - 8) === floor) return true;
+    // 沿路每半格都要踩得到同一層地，才不會瞬移過坑
+    const step = Math.sign(p.x - was) * 8;
+    let ok = CORE.TOOLS.floorAt(g, cx(p), floor - 8) === floor;
+    for (let at = was; ok && step && (p.x - at) * step > 0; at += step) ok = CORE.TOOLS.floorAt(g, at + p.w / 2, floor - 8) === floor;
+    if (ok) return true;
     p.x = was;
     return false;
   }
@@ -10074,7 +10075,8 @@
       for (let i = 0; i < 7; i++) later(c, 20 + i * 5, () => shot(c, { kind: 'arrow', x: x + (i % 3 - 1) * 22 + (i - 3) * 3, y: 6, vx: 0, vy: 6.4, dmg: 8, life: 50, move: c.move + i }));
     }, '箭雨', '朝對手的位置降下箭雨',
     c => { // 翻身射
-      const { p } = c; swing(c); hop(c, -3.8, -p.face * 5.2); p.inv = Math.max(p.inv, 20);
+      const { p, g } = c; swing(c); p.inv = Math.max(p.inv, 22);
+      retreat(c, g.versus ? 5.6 : 4.6, g.versus ? 18 : 16, g.versus ? -3.8 : -2.6);
       for (const vy of [-0.6, 0.8, 2.2]) shot(c, { kind: 'arrow', vx: p.face * 6, vy, dmg: 10, life: 44 });
     }, '翻身射', '向後跳開，同時射三箭');
 
@@ -10197,21 +10199,88 @@
     }, '引魂燈', '在對手身上點燈，稍後炸開',
     c => { // 留影
       const { p } = c, x = cx(p), y = p.y + p.h; swing(c);
-      zone(c, { kind: 'shade', x, y, dir: p.face, life: 46 });
-      if (c.g.versus || p.onGround) p.vx = -p.face * 5.5; p.inv = Math.max(p.inv, 24);
-      later(c, 44, () => burstAt(c, x, y - 10, 36, 30));
-    }, '留影', '留下殘影後撤，殘影會爆');
+      zone(c, { kind: 'shade', x, y, dir: p.face, life: 52 });
+      zone(c, { kind: 'ring', x, y: y - 10, r: 44, life: 20 });
+      retreat(c, 5, 16, 0); p.inv = Math.max(p.inv, 26);
+      later(c, 30, () => zone(c, { kind: 'ring', x, y: y - 10, r: 22, life: 16 }));
+      later(c, 48, () => { launch(c, { x: x - 40, y: y - 44, w: 80, h: 50 }); burstAt(c, x, y - 10, 44, 34); });
+    }, '留影', '原地留分身引爆，自己後閃');
 
-  // 劍譜：一種打法兩本。放在主線會經過的月燈旁邊，下＋K 在前中段、上＋K 在中後段
-  const BOOK = { knight: '劍譜', witch: '魔導殘頁', archer: '弓術手札', rogue: '影刃密卷' };
-  const SPOTS = {
-    'knight:down': ['forest', 10, 13], 'witch:down': ['forest', 83, 13], 'archer:down': ['forest', 130, 13], 'rogue:down': ['caves', 21, 15],
-    'knight:up': ['swamp', 11, 15], 'rogue:up': ['swamp', 129, 15], 'witch:up': ['snow', 11, 17], 'archer:up': ['castle', 19, 13],
-  };
-  const has = (hero, way) => !(hero === 'archer' && way === 'up'); // 諾亞的上＋K 本來就是朝天光箭，不換掉
-  const bookOf = (hero, way) => `${CORE.kitOf(hero)}:${way}`;
-  const drilling = (g, hero, way) => !!g.trial && g.trial.kind === 'drill' && g.trial.book === bookOf(hero, way);
-  const learned = (g, hero, way) => has(hero, way) && (!!g.stats.manuals[bookOf(hero, way)] || drilling(g, hero, way));
+  // ---------- 抽得到的招 ----------
+  const EXTRA = {};
+  const more = (hero, key, name, text, run) => { MOVES[hero][key] = { name, text, run }; (EXTRA[hero] = EXTRA[hero] || []).push(key); };
+
+  more('knight', 'whirl', '旋風斬', '原地轉三圈，前後都砍', c => {
+    const { p } = c; swing(c, 'side', 30); p.inv = Math.max(p.inv, 14);
+    for (let i = 0; i < 3; i++) later(c, i * 9, () => {
+      hitBox(c, { x: cx(p) - 36, y: p.y - 14, w: 72, h: 36 }, 12, { move: c.move + i });
+      cutLine(c, cx(p) - 34 * (i % 2 ? -1 : 1), cx(p) + 34 * (i % 2 ? -1 : 1), p.y + 2 + i * 6);
+    });
+  });
+  more('knight', 'guard', '月盾', '短暫無敵，把人頂開', c => {
+    const { p } = c, box = { x: cx(p) - 40, y: cy(p) - 30, w: 80, h: 50 }; swing(c);
+    p.inv = Math.max(p.inv, 75);
+    hitBox(c, box, 8); shove(c, box, p.face * 44);
+    for (let i = 0; i < 3; i++) later(c, i * 24, () => zone(c, { kind: 'ring', x: cx(p), y: cy(p), r: 20, life: 24 }));
+  });
+  more('witch', 'chain', '連環爆', '往前連炸三下', c => {
+    const { p } = c, x = cx(p), y = cy(p), face = p.face; swing(c);
+    for (let i = 0; i < 3; i++) later(c, 8 + i * 9, () => burstAt(c, x + face * (32 + i * 34), y, 22, 16));
+  });
+  more('witch', 'orbs', '追光球', '三顆光球自己找人', c => {
+    const { p } = c; swing(c, 'up');
+    for (const vy of [-3, -1.6, -0.2]) shot(c, { kind: 'seek', x: cx(p), y: p.y, vx: p.face * 2, vy, r: 5, dmg: 10, life: 100, move: c.move + vy });
+  });
+  more('archer', 'pierce', '穿雲重箭', '蓄一下，射出貫穿重箭', c => {
+    const { p } = c; swing(c); p.lock = 16; p.vx = 0;
+    zone(c, { kind: 'ring', x: cx(p), y: cy(p), r: 14, life: 16 });
+    later(c, 16, () => {
+      for (const d of [-4, 0, 4]) shot(c, { kind: 'arrow', x: cx(p), y: p.y + 7 + d, vx: p.face * 9, vy: 0, r: 6, dmg: 14, life: 44, pierce: true, move: c.move + d });
+      cutLine(c, cx(p), cx(p) + p.face * 70, p.y + 7);
+    });
+  });
+  more('archer', 'snare', '連環陷阱', '往前鋪三個夾子', c => {
+    const { p } = c, y = p.y + p.h, face = p.face; swing(c);
+    [18, 46, 74].forEach((d, i) => {
+      const x = cx(p) + face * d;
+      trap(c, { kind: 'pop', tag: `net${i}`, x, y: y - 3, r: 5, life: 600 }, () => {
+        const box = { x: x - 14, y: y - 28, w: 28, h: 30 };
+        launch(c, box); hitBox(c, box, 16, { move: c.move + i }); fx(c, 'pop', x, y - 6);
+      });
+    });
+  });
+  more('rogue', 'boomer', '迴旋刃', '飛出去再飛回來', c => {
+    const { p } = c, y = p.y + 8, face = p.face, x = cx(p); swing(c);
+    shot(c, { kind: 'needle', y, vx: face * 6, r: 7, dmg: 13, life: 20, pierce: true, move: c.move + 'a' });
+    later(c, 20, () => shot(c, { kind: 'needle', x: x + face * 120, y, vx: -face * 6, r: 7, dmg: 13, life: 22, pierce: true, move: c.move + 'b' }));
+  });
+  more('rogue', 'mist', '瘴雲', '放一團毒霧持續傷人', c => {
+    const { p } = c, x = cx(p) + p.face * 30, y = cy(p); swing(c);
+    for (let i = 0; i < 6; i++) later(c, i * 20, () => {
+      zone(c, { kind: 'ring', x, y, r: 28, life: 20 });
+      hitBox(c, { x: x - 28, y: y - 22, w: 56, h: 36 }, 6, { move: c.move + i });
+    });
+  });
+
+  const has = (hero, way) => !(hero === 'archer' && way === 'up'); // 諾亞原本的上＋K 是朝天光箭
+  // 這個人現在能裝哪些招。'none'＝用原本的招（只有諾亞的上＋K 需要）
+  const options = (g, hero) => ['up', 'down'].filter(k => has(hero, k)).concat((EXTRA[hero] || []).filter(k => g.stats.skills[`${hero}:${k}`]));
+  function equipped(g, hero, way) {
+    const v = (g.stats.slots[hero] || {})[way];
+    if (v === 'none' || options(g, hero).includes(v)) return v === 'none' ? null : v;
+    return has(hero, way) ? way : null;
+  }
+  // 裝上去；另一格本來就是這招的話，兩格對調
+  function equip(g, hero, way, key) {
+    if (key !== 'none' && !options(g, hero).includes(key)) return false;
+    const other = way === 'up' ? 'down' : 'up', cur = equipped(g, hero, way) || 'none';
+    const slots = Object.assign({}, g.stats.slots[hero]);
+    if (key !== 'none' && equipped(g, hero, other) === key) slots[other] = cur;
+    slots[way] = key;
+    g.stats.slots[hero] = slots;
+    return true;
+  }
+  const move = (g, hero, way) => MOVES[hero][equipped(g, hero, way)] || null;
 
   // 主線瞄準最近的敵人（面前優先）；沒有就瞄前方空地
   function aim(g) {
@@ -10220,16 +10289,17 @@
     return { target: !!e, e: e || { x: cx(p) + p.face * 70, y: p.y, w: 10, h: p.h, dir: -p.face } };
   }
 
-  // way：'up' 或 'down'。rival 是對打時代表對手的那個敵人。回傳要回多少血（只有對打用得到）
+  // way：'up' 或 'down'（按的是哪個方向）。rival 是對打時代表對手的那個敵人。回傳要回多少血（只有對打用得到）
   function cast(g, hero, way, rival, pw = 0) {
     const p = g.player;
     p.atkId++; p.heavy = 0; p.melee = false; p.lunge = false; p.rise = false;
-    p.move = `${g.char}:${way}-skill`;
+    const key = g.versus ? way : equipped(g, hero, way);
+    p.move = `${g.char}:${key}-skill`;
     g.events.push({ type: 'spin' });
-    return MOVES[hero][way].run(Object.assign({ g, p, move: p.move, pw }, g.versus ? { e: rival, target: true } : aim(g)));
+    return MOVES[hero][key].run(Object.assign({ g, p, move: p.move, pw }, g.versus ? { e: rival, target: true } : aim(g)));
   }
 
-  const VSMOVES = { MOVES, BOOK, SPOTS, has, bookOf, drilling, learned, cast };
+  const VSMOVES = { MOVES, EXTRA, has, options, equipped, equip, move, cast };
   if (node) module.exports = VSMOVES; else root.VSMOVES = VSMOVES;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -16816,14 +16886,6 @@
         for (let j = -6; j <= 6; j++) { const w = 5 - Math.floor(Math.abs(j) * 0.75); rect(x - w - 1, yy + j, w * 2 + 3, 1, '#140f20'); rect(x - w, yy + j, w, 1, '#a0fff0'); rect(x, yy + j, w + 1, 1, '#2ab0d0'); }
         rect(x - 1, yy - 4, 1, 5, '#ffffff');
         FX.glow(b, x, yy, 16, '#1fa0b0', 0.8);
-      } else if (o.type === 'manual') { // 劍譜：浮著的捲軸，一圈金光加一個驚嘆號，遠遠就看得到
-        const yy = y - 11 + Math.sin(tick / 18) * 2.5;
-        FX.glow(b, x, yy, 24, '#c4822a', 0.9);
-        rect(x - 8, yy - 6, 17, 12, '#140f20'); rect(x - 6, yy - 5, 13, 10, '#f1e6c9');
-        for (const sx of [x - 8, x + 6]) { rect(sx, yy - 7, 3, 14, '#140f20'); rect(sx + 1, yy - 6, 1, 12, '#c4822a'); }
-        for (let i = 0; i < 3; i++) rect(x - 3, yy - 3 + i * 3, 7, 1, '#8a5a3a');
-        if (tick % 40 < 28) { rect(x - 1, yy - 17, 3, 6, '#ffe08a'); rect(x - 1, yy - 10, 3, 2, '#ffe08a'); }
-        if (tick % 34 < 6) FX.star(b, x + 9, yy - 8, 2, '#ffffff');
       } else if (o.type === 'feather') {
         const yy = y - 9 + Math.sin(tick / 20 + o.tx) * 2.5;
         for (let i = -6; i <= 6; i++) { const w = Math.max(1, Math.round(3.4 * Math.cos(i / 7 * Math.PI / 2))); rect(x + i * 0.5 - w, yy + i, w, 1, '#e8f4ff'); rect(x + i * 0.5, yy + i, w, 1, '#7ab8f0'); rect(x + i * 0.5, yy + i, 1, 1, '#ffffff'); }
@@ -17427,6 +17489,9 @@
     } else if (mode === 'party') {
       rosterKey(k, confirm, back);
       clearTaps();
+    } else if (mode === 'skills') {
+      skillsKey(k, confirm, back);
+      clearTaps();
     } else if (mode === 'wheel') {
       wheelKey(k, confirm, back);
       clearTaps();
@@ -17456,8 +17521,13 @@
   }
 
   function rosterKey(k, confirm, back) {
-    if (back || k === 'bag') { mode = 'pause'; return; }
+    if ((back && k !== 'skill') || k === 'bag') { mode = 'pause'; return; } // K 在這個畫面是換招
     const n = CORE.ALL_IDS.length, id = CORE.ALL_IDS[rosterSel], COLS = 6;
+    if (k === 'skill') {
+      if (VSMOVES.EXTRA[id] && CORE.ownedOf(g).includes(id)) { kit = { hero: id, way: 'down', sel: 0 }; mode = 'skills'; AUDIO.play('blip'); }
+      else { AUDIO.play('deny'); toast = { text: VSMOVES.EXTRA[id] ? '還沒有這位夥伴' : '只有四位主角可以換招', t: 150 }; }
+      return;
+    }
     if (k === 'left' || k === 'right') { rosterSel = (rosterSel + (k === 'left' ? n - 1 : 1)) % n; AUDIO.play('blip'); return; }
     if (k === 'up' || k === 'down') { rosterSel = (rosterSel + COLS) % n; AUDIO.play('blip'); return; }
     const slot = { c1: 0, c2: 1, c3: 2, c4: 3 }[k];
@@ -17475,6 +17545,50 @@
       CORE.setTeam(g, free, id);
     }
     AUDIO.play('buy'); save();
+  }
+
+  // ---------- 換招 ----------
+  let kit = null;
+  // 清單：四招全列出來，沒抽到的灰掉；諾亞的上＋K 多一個「原本的朝天光箭」
+  const kitList = () => (kit.hero === 'archer' && kit.way === 'up' ? ['none'] : []).concat(['up', 'down'].filter(k => VSMOVES.has(kit.hero, k)), VSMOVES.EXTRA[kit.hero]);
+  function skillsKey(k, confirm, back) {
+    if (back || k === 'bag') { mode = 'party'; return; }
+    const list = kitList();
+    if (k === 'left' || k === 'right') { kit.way = kit.way === 'up' ? 'down' : 'up'; kit.sel = Math.min(kit.sel, kitList().length - 1); AUDIO.play('blip'); return; }
+    if (k === 'up' || k === 'down') { kit.sel = (kit.sel + (k === 'up' ? list.length - 1 : 1)) % list.length; AUDIO.play('blip'); return; }
+    if (!confirm && k !== 'ult') return;
+    const key = list[kit.sel];
+    if (!VSMOVES.equip(g, kit.hero, kit.way, key)) { AUDIO.play('deny'); toast = { text: '還沒抽到這一招', t: 120 }; return; }
+    AUDIO.play('buy'); save();
+    if (k !== 'ult') return;
+    if (key === 'none') { toast = { text: '這招本來就會了', t: 120 }; return; }
+    if (CORE.startDrill(g, kit.hero, kit.way)) { mode = 'play'; drainEvents(); }
+    else { AUDIO.play('deny'); toast = { text: '附近有敵人或正在比試，現在不能試招', t: 150 }; }
+  }
+  function skillsScreen() {
+    R.rect(0, 0, UW, UH, 'rgba(8,5,18,0.96)');
+    const id = kit.hero, info = CORE.CHARS[id];
+    R.text(`${info.name}的招式`, UW / 2, 12, { size: 11, bold: true, align: 'center', color: WHO_COLOR[id] });
+    face(id, 12, 24, 52, false);
+    ['up', 'down'].forEach((way, i) => {
+      const x = 80 + i * 150, on = kit.way === way, m = VSMOVES.move(g, id, way);
+      R.rect(x, 26, 142, 34, on ? '#ffe08a' : '#140f20');
+      R.rect(x + 1, 27, 140, 32, on ? '#3a3458' : '#1c1830');
+      R.text(way === 'up' ? '↑＋K' : '↓＋K', x + 8, 36, { size: 8, bold: true, color: on ? '#ffe08a' : '#8a83b0' });
+      R.text(m ? m.name : '朝天光箭', x + 8, 50, { size: 10, bold: true, color: '#f4f0e8' });
+    });
+    const now = VSMOVES.equipped(g, id, kit.way) || 'none', other = VSMOVES.equipped(g, id, kit.way === 'up' ? 'down' : 'up');
+    kitList().forEach((key, i) => {
+      const y = 92 + i * 22, sel = i === kit.sel, m = VSMOVES.MOVES[id][key];
+      const have = key === 'none' || VSMOVES.options(g, id).includes(key);
+      R.rect(20, y - 10, UW - 40, 20, sel ? 'rgba(242,193,78,0.24)' : 'rgba(255,255,255,0.04)');
+      R.text(have ? (m ? m.name : '朝天光箭') : '？？？', 30, y, { size: 8.5, bold: true, color: have ? '#f4f0e8' : '#6b7590' });
+      R.text(have ? (m ? m.text : '原本的上＋K') : '到月兔籤攤抽得到', 110, y, { size: 7, color: have ? '#d8d0f0' : '#6b7590' });
+      const tag = key === now ? '裝在這格' : key === other ? '在另一格' : '';
+      if (tag) R.text(tag, UW - 26, y, { size: 6.5, align: 'right', color: key === now ? '#9ff58a' : '#c9a7f0' });
+    });
+    R.text('← → 選上或下　↑ ↓ 選招　空白 裝上　U 裝上並試招　Esc 返回', UW / 2, 208, { size: 6, align: 'center', color: '#b9c3d6' });
+    if (toast.t > 0) R.text(toast.text, UW / 2, 195, { size: 8, bold: true, align: 'center', color: '#ffa03a' });
   }
 
   function select(item) {
@@ -17605,7 +17719,7 @@
         case 'blink_screen': FX.screenFlash(e.color, 16); break;
         case 'cue': AUDIO.play(e.name); break;
         case 'goal': goalT = 100; barks = []; break;
-        case 'map': toast.t = 0; banner = { text: e.name, t: 140 }; chapter = e.chapter ? { no: e.chapter[0], title: e.chapter[1], why: e.chapter[2], t: 230 } : null; if (chapter) banner.t = 0; FX.clear(); nums = []; snapCamera(); if (g.objects.some(o => o.type === 'manual')) toast = { text: '這一帶好像掉了一本招式譜，找發光的捲軸', t: 220 }; save(); break;
+        case 'map': toast.t = 0; banner = { text: e.name, t: 140 }; chapter = e.chapter ? { no: e.chapter[0], title: e.chapter[1], why: e.chapter[2], t: 230 } : null; if (chapter) banner.t = 0; FX.clear(); nums = []; snapCamera(); save(); break;
         case 'stab': {
           FX.slash(p, e.aim, p.face, slashStyle(), e.combo === 2);
           if (e.combo === 2) FX.sparks(cx + p.face * 16, cy, ['#ffffff', weaponStyle().glow], 10, 4, p.face);
@@ -18233,7 +18347,7 @@
 
   // 練招中：畫面下方一直寫著要按什麼、還差幾次
   function drillGuide() {
-    const tr = g.trial, move = VSMOVES.MOVES[hero()][tr.way], key = tr.way === 'up' ? '↑' : '↓';
+    const tr = g.trial, move = VSMOVES.move(g, hero(), tr.way), key = tr.way === 'up' ? '↑' : '↓';
     R.panel(72, 50, 240, 36); // 放上面，不蓋到人和木樁
     R.text(`練招：${move.name}　${move.text}`, UW / 2, 61, { size: 7.5, align: 'center', color: '#f4f0e8' });
     const done = tr.n >= 3;
@@ -18972,12 +19086,8 @@
     }
     if (have || (guest && guest.draw)) {
       const kit = CORE.CHARS[CORE.kitOf(id)];
-      // 上＋K／下＋K：學會了寫名字，還沒的寫劍譜在哪
-      const extra = ['down', 'up'].filter(way => VSMOVES.has(id, way)).map(way => {
-        const book = VSMOVES.bookOf(id, way), map = VSMOVES.SPOTS[book][0], where = mapNames[map] || (mapNames[map] = WORLD.MAPS[map]().name);
-        return `${way === 'up' ? '↑' : '↓'}K ${g.stats.manuals[book] ? VSMOVES.MOVES[id][way].name : `？？？（${VSMOVES.BOOK[CORE.kitOf(id)]}在${where}）`}`;
-      }).join('　');
-      const rows = [['K', `${info.skill}　${info.kText}`], ['招式譜', extra], ['U', `${info.ult}　${info.uText}`], [guest ? '被動' : '特性', guest ? guest.perkText : info.trait], ['換上場', info.entry]];
+      const pair = ['down', 'up'].map(way => { const m = VSMOVES.move(g, id, way); return m && `${way === 'up' ? '↑' : '↓'}K ${m.name}`; }).filter(Boolean).join('　') + (VSMOVES.EXTRA[id] ? '　（按 K 換招）' : '');
+      const rows = [['K', `${info.skill}　${info.kText}`], ['招式', pair], ['U', `${info.ult}　${info.uText}`], [guest ? '被動' : '特性', guest ? guest.perkText : info.trait], ['換上場', info.entry]];
       let y = have ? 144 : 162;
       for (const [label, value] of rows.slice(0, have ? 5 : 3)) {
         R.text(label, 80, y, { size: 6, color: '#c9a7f0' });
@@ -18989,17 +19099,17 @@
     // 月籤：要到村子裡的攤子抽
     const any = ROSTER.pool(g).length;
     R.text(!any ? '月籤：能抽的夥伴都到齊了' : g.flags.c1_done ? '月籤：到月鐘村的月兔籤攤抽（月燈可以傳送過去）' : '月籤：第一章結束後，月鐘村的月兔籤攤開張', UW / 2, 200, { size: 7.5, bold: true, align: 'center', color: any ? '#ffe08a' : '#8a83b0' });
-    R.text('← → ↑ ↓ 選人　空白 上場／下場　2 3 4 換到那一格　Esc 返回', UW / 2, 210, { size: 6, align: 'center', color: '#b9c3d6' });
+    R.text('← → ↑ ↓ 選人　空白 上場／下場　2 3 4 換到那一格　K 換招　Esc 返回', UW / 2, 210, { size: 6, align: 'center', color: '#b9c3d6' });
     if (toast.t > 0) R.text(toast.text, UW / 2, 118, { size: 8, bold: true, align: 'center', color: '#ffa03a' });
   }
 
   function revealCard() {
-    const t = tick - reveal.at, { guest, prize } = reveal.r, col = guest ? WHO_COLOR[guest] : '#b9c3d6';
+    const t = tick - reveal.at, { guest, skill, prize } = reveal.r, [who, key] = skill ? skill.split(':') : [], col = guest || skill ? WHO_COLOR[guest || who] : '#b9c3d6';
     R.rect(0, 0, UW, UH, 'rgba(6,4,14,0.93)');
     const cx = UW / 2, cy = 92;
     // 一圈月光轉開，再亮出結果
     for (let i = 0; i < 24; i++) {
-      const a = i / 24 * Math.PI * 2 + t / 30, r = t < 30 ? 14 + t * 1.6 : 62 + Math.sin(t / 12 + i) * (guest ? 6 : 2);
+      const a = i / 24 * Math.PI * 2 + t / 30, r = t < 30 ? 14 + t * 1.6 : 62 + Math.sin(t / 12 + i) * (guest || skill ? 6 : 2);
       R.rect(cx + Math.cos(a) * r - 1, cy + Math.sin(a) * r - 1, i % 3 ? 2 : 3, i % 3 ? 2 : 3, i % 2 ? col : '#f1e6c9');
     }
     if (t < 30) return;
@@ -19009,6 +19119,13 @@
       R.text(`${CORE.CHARS[guest].role}　${CORE.CHARS[guest].name}`, cx, 166, { size: 12, bold: true, align: 'center', color: col });
       R.text(`被動：${ROSTER.GUESTS[guest].perkText}`, cx, 179, { size: 8, align: 'center', color: '#b9c3d6' });
       R.text(`「${CORE.CHARS[guest].say[0]}」`, cx, 192, { size: 7.5, align: 'center', color: '#fff3b0' });
+    } else if (skill) {
+      face(who, cx - 45, cy - 48, 90);
+      const m = VSMOVES.MOVES[who][key];
+      R.text('新招式！', cx, 24, { size: 14, bold: true, align: 'center', color: '#9ff58a' });
+      R.text(`${CORE.CHARS[who].name}　${m.name}`, cx, 166, { size: 12, bold: true, align: 'center', color: col });
+      R.text(m.text, cx, 179, { size: 8, align: 'center', color: '#f4f0e8' });
+      R.text('暫停 → 隊伍 → 選人按 K 裝上', cx, 192, { size: 7.5, align: 'center', color: '#fff3b0' });
     } else {
       R.text('這次沒有人來', cx, 24, { size: 11, align: 'center', color: '#b9c3d6' });
       R.text(prize.name, cx, cy, { size: 13, bold: true, align: 'center', color: '#f1e6c9' });
@@ -19021,17 +19138,18 @@
   // 抽到什麼在按下去的那一刻就決定了（CORE.drawHero），轉盤只負責把它演出來；扇形大小就是實際機率
   const TAU = Math.PI * 2, SPIN_T = 200, WHEEL_RP = 90, WHEEL_R = 72, WHEEL_X = 100, WHEEL_Y = 114;
   const SLICE = {
-    guest: ['#c4822a', '#f2c14e', '#fff3b0', '夥伴加入'], potion: ['#93203e', '#d23c4c', '#ff8d7c', '治癒藥水'],
+    guest: ['#c4822a', '#f2c14e', '#fff3b0', '夥伴加入'], skill: ['#1f6b3a', '#3fae5a', '#9ff58a', '新招式'], potion: ['#93203e', '#d23c4c', '#ff8d7c', '治癒藥水'],
     dust: ['#43286f', '#6d45ae', '#a982ea', '月塵 ×3'], coins: ['#0f4a5a', '#1f8a90', '#4fd6c8', '退回 30 金幣'],
   };
   const SAY = {
-    hello: '歡迎～轉轉看，月亮會告訴你誰想跟你走。', spin: '咕嚕咕嚕……會是誰呢？', miss: '這次是小禮物～下次再來！', hit: '哇！籤上寫了名字！',
+    hello: '歡迎～轉轉看，月亮會告訴你誰想跟你走。', spin: '咕嚕咕嚕……會是誰呢？', miss: '這次是小禮物～下次再來！', hit: '哇！籤上寫了名字！', move: '是一招新招式！到隊伍畫面按 K 裝上。',
     sure: '下一轉，月亮一定應你！', poor: '金幣不太夠喔，去打打怪再回來吧。', empty: '大家都到齊啦，籤筒空了。',
   };
   let wheel = null, wheelBuf = null;
+  const drawable = () => ROSTER.pool(g).length + ROSTER.skillPool(g).length;
   function openWheel() {
     mode = 'wheel'; reveal = null;
-    wheel = { rot: wheel ? wheel.rot : -0.2, spin: null, last: null, say: ROSTER.pool(g).length ? 'hello' : 'empty' };
+    wheel = { rot: wheel ? wheel.rot : -0.2, spin: null, last: null, say: drawable() ? 'hello' : 'empty' };
   }
   // 指針（正上方）現在壓在哪一格
   function sliceAt(list, rot) {
@@ -19043,7 +19161,7 @@
     if (wheel.spin) { if (confirm || back) wheel.spin.t0 = tick - SPIN_T - 24; return; } // 不想等就直接看結果
     if (back || k === 'bag') { mode = 'play'; return; }
     if (!confirm) return;
-    if (!ROSTER.pool(g).length) { AUDIO.play('deny'); wheel.say = 'empty'; return; }
+    if (!drawable()) { AUDIO.play('deny'); wheel.say = 'empty'; return; }
     if (g.stats.coins < ROSTER.GACHA.cost) { AUDIO.play('deny'); wheel.say = 'poor'; return; }
     // 抽之前的狀態留一份：開獎前右邊和金幣照舊顯示，才不會先爆雷
     const list = ROSTER.slices(g), had = Object.assign({}, g.stats.guests), paid = g.stats.coins - ROSTER.GACHA.cost, r = CORE.drawHero(g);
@@ -19065,8 +19183,8 @@
     wheel.rot = s.to;
     wheel.spin = null;
     wheel.last = { r: s.r, at: tick, list: s.list, hit: sliceAt(s.list, s.to) };
-    wheel.say = s.r.guest ? 'hit' : ROSTER.pool(g).length ? 'miss' : 'empty';
-    if (s.r.guest) { reveal = { at: tick, r: s.r }; AUDIO.play('levelup'); } else AUDIO.play(s.r.prize.id === 'coins' ? 'coin' : 'pick');
+    wheel.say = s.r.guest ? 'hit' : s.r.skill ? 'move' : drawable() ? 'miss' : 'empty';
+    if (s.r.guest || s.r.skill) { reveal = { at: tick, r: s.r }; AUDIO.play('levelup'); } else AUDIO.play(s.r.prize.id === 'coins' ? 'coin' : 'pick');
   }
 
   // 轉盤用和場景一樣大的像素格畫在小畫布上，轉起來才是點陣圖的樣子
@@ -19122,6 +19240,7 @@
     }
     for (const sl of list) { // 每一格放它的圖示，永遠朝上好認
       const a = wheel.rot + (sl.from + sl.to) / 2 * TAU, r = WHEEL_R * 0.54;
+      if (sl.id === 'skill') { R.text('招', x + Math.cos(a) * r, y + Math.sin(a) * r, { size: 10, bold: true, align: 'center', color: '#f4f0e8' }); continue; }
       const fr = sl.id === 'potion' ? icon('potion') : sl.id === 'coins' ? icon('coin', 0) : icon('prize', sl.id);
       const sc = Math.min(1, 13 / fr.px.h);
       R.icon(fr, x + Math.cos(a) * r - fr.px.w * sc / 2, y + Math.sin(a) * r - fr.px.h * sc / 2, sc);
@@ -19138,7 +19257,7 @@
     }
     // 右邊：籤筒裡的人、機率、顧攤的月兔
     R.panel(196, 26, 180, 166);
-    R.text('籤筒裡的人', 286, 34, { size: 7.5, bold: true, align: 'center', color: '#c9a7f0' });
+    R.text(`籤筒裡的人　招式還有 ${ROSTER.skillPool(g).length} 招`, 286, 34, { size: 7.5, bold: true, align: 'center', color: '#c9a7f0' });
     ROSTER.GUEST_IDS.filter(id => ROSTER.GUESTS[id].draw).forEach((id, i) => {
       const gx = 200 + i * 44, info = ROSTER.GUESTS[id], have = !!(s ? s.had : g.stats.guests)[id], locked = !have && info.after && !g.flags[info.after];
       R.rect(gx + 3, 40, 36, 30, have ? '#3a3458' : '#1c1830');
@@ -19150,7 +19269,7 @@
     const share = {};
     for (const sl of list) share[sl.id] = (share[sl.id] || 0) + sl.to - sl.from;
     Object.keys(SLICE).forEach((id, i) => {
-      const oy = 97 + i * 10.4, pct = share[id] ? Math.round(share[id] * 100) : 0;
+      const oy = 96 + i * 9.4, pct = share[id] ? Math.round(share[id] * 100) : 0;
       R.rect(206, oy - 3.2, 6.4, 6.4, '#140f20'); R.rect(207, oy - 2.2, 4.4, 4.4, SLICE[id][1]);
       R.text(id === 'potion' && !pct && g.stats.potions >= 5 ? '治癒藥水（帶滿了，改退金幣）' : SLICE[id][3], 217, oy, { size: 6.5 });
       R.text(`${pct}%`, 368, oy, { size: 7, bold: true, align: 'right', color: pct ? '#f4f0e8' : '#6b7590' });
@@ -19163,14 +19282,14 @@
     const say = !s && !showLast && any && left <= 1 ? 'sure' : wheel.say;
     R.wrap(SAY[say], 134, 7).forEach((line, i) => R.text(line, 236, 164 + i * 10, { size: 7, color: '#fff3b0' }));
     // 開出的小獎
-    if (showLast && !wheel.last.r.guest) {
+    if (showLast && wheel.last.r.prize) {
       const p = wheel.last.r.prize, up = Math.min(1, (tick - wheel.last.at) / 10);
       R.panel(x - 46, y + 22 - up * 6, 92, 20);
       R.text(p.name, x, y + 32 - up * 6, { size: 9.5, bold: true, align: 'center', color: SLICE[p.id][2] });
       for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + tick / 20, rr = 26 + (tick - wheel.last.at) * 1.4; if (rr < 80) R.rect(x + Math.cos(a) * rr, y + 30 + Math.sin(a) * rr * 0.6, 2, 2, SLICE[p.id][2]); }
     }
-    const cost = ROSTER.GACHA.cost, can = any && g.stats.coins >= cost;
-    R.text(s ? '空白鍵　直接看結果' : !any ? '籤筒空了' : can ? `空白鍵　轉一次（${cost} 金幣）` : `金幣不夠（轉一次要 ${cost}）`, 286, 202, { size: 8.5, bold: true, align: 'center', color: s ? '#b9c3d6' : can ? '#ffe08a' : '#776a86' });
+    const cost = ROSTER.GACHA.cost, more = drawable(), can = more && g.stats.coins >= cost;
+    R.text(s ? '空白鍵　直接看結果' : !more ? '籤筒空了' : can ? `空白鍵　轉一次（${cost} 金幣）` : `金幣不夠（轉一次要 ${cost}）`, 286, 202, { size: 8.5, bold: true, align: 'center', color: s ? '#b9c3d6' : can ? '#ffe08a' : '#776a86' });
     R.text('Esc 離開　扇形大小就是中獎機率', 286, 212, { size: 5.5, align: 'center', color: '#776a86' });
     if (reveal) revealCard();
   }
@@ -19180,7 +19299,7 @@
     R.rect(0, 0, UW, UH, 'rgba(8,5,18,0.96)');
     R.text('操作說明', UW / 2, 14, { size: 12, bold: true, align: 'center', color: '#ffe08a' });
     [['移動', '← → 移動　空白 跳躍（按越久越高）　↑ 說話、開門'], ['攻擊', 'J 攻擊　↑+J 上挑　↓+J 空中下劈（打中會彈起）'], ['閃避', 'L 衝刺閃避　↓+L 滑鏟／空中下砸　O 鉤索'],
-      ['招式', 'K 技能（30 魔力）　↓+K／↑+K 撿到招式譜學　U 大招（誓約值滿）'], ['夥伴', '1–4 換人　Q 輪流換'], ['其他', 'V 蝕視　F 長按回血　H 藥水　M 手記　B 背包　N 靜音'],
+      ['招式', 'K 技能（30 魔力）　↓+K／↑+K 招式（隊伍畫面可換）　U 大招（誓約值滿）'], ['夥伴', '1–4 換人　Q 輪流換'], ['其他', 'V 蝕視　F 長按回血　H 藥水　M 手記　B 背包　N 靜音'],
       ['手把', '左類比移動　A 跳　X 攻擊　Y 技能　B 回血　RB 衝刺　LB 鉤索　RT 大招']]
       .forEach(([label, text], i) => { R.text(label, 30, 30 + i * 11.6, { size: 7.5, color: '#c9a7f0' }); R.text(text, 62, 30 + i * 11.6, { size: 7.5 }); });
     R.panel(20, 112, 344, 82);
@@ -19536,6 +19655,7 @@
     if (mode === 'bag') bagScreen();
     if (mode === 'party') rosterScreen();
     if (mode === 'wheel') wheelScreen();
+    if (mode === 'skills') skillsScreen();
     if (mode === 'help') helpScreen();
     if (mode === 'seals') sealScreen();
     if (mode === 'curios') curioScreen();
