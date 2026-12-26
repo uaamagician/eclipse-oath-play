@@ -10076,7 +10076,7 @@
     }, '箭雨', '朝對手的位置降下箭雨',
     c => { // 翻身射
       const { p, g } = c; swing(c); p.inv = Math.max(p.inv, 22);
-      retreat(c, g.versus ? 5.6 : 4.6, g.versus ? 18 : 16, g.versus ? -3.8 : -2.6);
+      retreat(c, g.versus ? 5 : 4.2, g.versus ? 16 : 14, g.versus ? -3.6 : -2.5);
       for (const vy of [-0.6, 0.8, 2.2]) shot(c, { kind: 'arrow', vx: p.face * 6, vy, dmg: 10, life: 44 });
     }, '翻身射', '向後跳開，同時射三箭');
 
