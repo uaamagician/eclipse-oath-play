@@ -8626,7 +8626,7 @@
     if (o.type === 'portal') {
       if (portalLocked(g, o)) { emit(g, 'toast', { text: (o.needs && !g.flags[o.needs] && o.why) || '傳送門被封印了' }); return true; }
       const { to, x, y } = portalTarget(g, o);
-      if (to === 'school' || to === 'quay' || to === 'playhouse' || to === 'wheatfield') g.lamp = { map: to, x, y };
+      if (inChapterRoom(to)) g.lamp = { map: to, x, y };
       g.transition = { t: 0, to, x, y };
       emit(g, 'portal');
     } else if (o.type === 'lamp') {
@@ -8677,11 +8677,20 @@
   }
 
   // 古堡頂樓依序通往練劍堂、郵路與王座，門牌和傳送共用目的地。
+  // 第七到第十章：演完哪一段，下次就從哪一間接著走。越後面的寫在越前面。
+  const CHAPTER_ROOMS = [
+    ['needsLesson', [['c7_rack', 'lesson', 6, 13], ['c7_loft', 'school', 34, 9], [null, 'school', 4, 17]]],
+    ['needsPost', [['c8_letters', 'beacon', 4, 14], ['c8_launch', 'crossing', 4, 10], [null, 'quay', 3, 14]]],
+    ['needsStage', [['c9_strings', 'curtain', 5, 14], ['c9_steps', 'rigging', 4, 14], [null, 'playhouse', 4, 14]]],
+    ['needsOven', [['c10_flour', 'bakery', 5, 14], ['c10_grain', 'starmill', 4, 14], [null, 'wheatfield', 4, 14]]],
+  ];
+  const inChapterRoom = id => CHAPTER_ROOMS.some(([, rooms]) => rooms.some(r => r[1] === id));
   function portalTarget(g, o) {
-    if (o.to === 'throne' && !g.noStory && ST.needsLesson(g.flags)) return { to: 'school', x: 4, y: 17 };
-    if (o.to === 'throne' && !g.noStory && ST.needsOven(g.flags)) return { to: 'wheatfield', x: 4, y: 14 };
-    if (o.to === 'throne' && !g.noStory && ST.needsStage(g.flags)) return { to: 'playhouse', x: 4, y: 14 };
-    if (o.to === 'throne' && !g.noStory && ST.needsPost(g.flags)) return { to: 'quay', x: 3, y: 14 };
+    if (o.to === 'throne' && !g.noStory) for (const [needs, rooms] of CHAPTER_ROOMS) {
+      if (!ST[needs](g.flags)) continue;
+      const [, to, x, y] = rooms.find(r => !r[0] || g.flags[r[0]]);
+      return { to, x, y };
+    }
     return { to: o.to, x: o.dest.x, y: o.dest.y };
   }
   const portalLocked = (g, o) => !!g.scene || (o.needs && !g.flags[o.needs]) || g.enemies.some(e => ENEMY[e.type].boss && !e.dead);
@@ -10085,8 +10094,9 @@
   // 暫停選單的「月燈傳送」：任何地方都叫得出來（不回血），預設停在上次的燈。
   // 劇情地圖、試煉、王戰、演出中不行
   function travelMenu(g) {
-    const home = g.map.ents.some(e => e.type === 'portal' || e.type === 'lamp');
-    if (!home || g.trial || g.transition || g.dead || g.scene || g.dialog || g.enemies.some(e => ENEMY[e.type].boss && !e.dead)) return 'busy';
+    // 新章節的房間沒有門和燈，但要能回村補給；打到一半不行
+    const home = g.map.ents.some(e => e.type === 'portal' || e.type === 'lamp') || inChapterRoom(g.mapId);
+    if (!home || g.enemies.some(e => e.cine && !e.dead) || g.trial || g.transition || g.dead || g.scene || g.dialog || g.enemies.some(e => ENEMY[e.type].boss && !e.dead)) return 'busy';
     const list = litLamps(g);
     if (!list.length) return 'none';
     g.shop = null;
