@@ -157,6 +157,7 @@
     gale:    { blade: ['#2a9a72', '#d8fff0'], guard: RAMP.steel, gem: '#ffffff', len: 16, shape: 'curve', glow: '#8affc8', trail: ['#ffffff', '#b0ffd8', '#2a8a6a'] },
     thunder: { blade: ['#d8a818', '#fff9c0'], guard: RAMP.dsteel, gem: '#6ff0e0', len: 17, shape: 'zigzag', glow: '#fff27a', trail: ['#ffffff', '#fff27a', '#c89018'] },
     quake:   { blade: ['#8a5a20', '#eaa93c'], guard: RAMP.gold, gem: '#d23c4c', len: 14, shape: 'hammer', glow: '#ffc85a', trail: ['#fff3b0', '#eaa93c', '#7a4a18'] },
+    ingot:   { blade: ['#c8901c', '#fff6b0'], guard: RAMP.red, gem: '#6ff0e0', len: 17, shape: 'holy', glow: '#ffd23c', trail: ['#ffffff', '#ffe45c', '#c8901c'] },
     dawn:    { blade: ['#e8b840', '#ffffff'], guard: RAMP.gold, gem: '#d23c4c', len: 19, shape: 'holy', glow: '#fff3b0', trail: ['#ffffff', '#fff3b0', '#ff9a3a'] },
   };
   const STAVES = {
@@ -167,6 +168,7 @@
     storm:    { wood: RAMP.dsteel, head: RAMP.steel, orb: RAMP.gold, shape: 'fork', glow: '#fff27a', trail: ['#ffffff', '#fff27a', '#c89018'] },
     owl:      { wood: RAMP.brown, head: RAMP.bone, orb: RAMP.green, shape: 'wing', glow: '#c8ff9a', trail: ['#ffffff', '#c8ff9a', '#48845c'] },
     snowbell: { wood: RAMP.steel, head: RAMP.ice, orb: RAMP.ice, shape: 'bell', glow: '#bfefff', trail: ['#ffffff', '#bfefff', '#2b7ac4'] },
+    comet:    { wood: RAMP.purple, head: RAMP.ice, orb: RAMP.teal, shape: 'star', glow: '#9ff0ff', trail: ['#ffffff', '#9ff0ff', '#6d45ae'] },
     nova:     { wood: RAMP.red, head: RAMP.gold, orb: RAMP.red, shape: 'star', glow: '#ff8d5a', trail: ['#fff3b0', '#ff8d5a', '#c8283a'] },
   };
   const BOWS = {
@@ -176,6 +178,7 @@
     crackle:  { wood: RAMP.red, tip: RAMP.gold, shape: 'knob', glow: '#ff9a3a', trail: ['#fff3b0', '#ff9a3a', '#c8283a'] },
     web:      { wood: RAMP.purple, tip: RAMP.ice, shape: 'crystal', glow: '#fff27a', trail: ['#ffffff', '#fff27a', '#6d45ae'] },
     frostbow: { wood: RAMP.ice, tip: RAMP.ice, shape: 'crystal', glow: '#8fe8ff', trail: ['#ffffff', '#8fe8ff', '#2b7ac4'] },
+    twin:     { wood: RAMP.dsteel, tip: RAMP.gold, shape: 'wing', glow: '#d9ccff', trail: ['#ffffff', '#d9ccff', '#c4822a'] },
     hawk:     { wood: RAMP.bone, tip: RAMP.red, shape: 'wing', glow: '#ffb0a0', trail: ['#ffffff', '#ffb0a0', '#93203e'] },
   };
   const DAGGERS = {
@@ -185,6 +188,7 @@
     paw:     { blade: ['#c8862a', '#ffe6a0'], grip: RAMP.pink, shape: 'claw', glow: '#ffd060', trail: ['#ffffff', '#ffe08a', '#c4822a'] },
     fang:    { blade: ['#d8a818', '#fff9c0'], grip: RAMP.dsteel, shape: 'zigzag', glow: '#fff27a', trail: ['#ffffff', '#fff27a', '#c89018'] },
     crimson: { blade: ['#a01828', '#ff7a8a'], grip: RAMP.dsteel, shape: 'curve', glow: '#ff4a5a', trail: ['#ffd0d0', '#ff4a5a', '#7a0c20'] },
+    reaper:  { blade: ['#3a2a5a', '#e8ffe8'], grip: RAMP.red, shape: 'curve', glow: '#7affc0', trail: ['#ffffff', '#7affc0', '#3a2a5a'] },
     tide:    { blade: ['#2a6ab4', '#bfe8ff'], grip: RAMP.steel, shape: 'curve', glow: '#4fb4ff', trail: ['#ffffff', '#8fd0ff', '#29478a'] },
   };
   const GEAR = { knight: SWORDS, witch: STAVES, archer: BOWS, rogue: DAGGERS };
@@ -5387,7 +5391,17 @@
     ['夜行商隊','我們只在月亮缺角的夜裡經過。想換一盞星光嗎？','用 30 金幣換一片星羽','車燈暗了一盞，手裡多了一片星羽。'],
   ];
 
-  root.STORY = { WISHES, PAIRS, ECHOES, VISITORS, needsLesson, needsPost, needsStage, needsOven, chapterOf, epilogue, SPEAKERS, TRIGGERS, OUTRO, CHAPTERS, LAST_LAMP, MEMORIES, CHILD, CLUES, RUMORS, BARKS, CAMP, TALK, SIDE, NPC_NAMES, objective, progress };
+  // 世界地圖上的位置（UI 座標）。上排是支線、中間是去程、下排是回頭往王座的路
+  const ATLAS = {
+    ruins: [34, 40], belltower: [80, 40], gorge: [118, 40], canopy: [166, 40], abyss: [236, 40], chapel: [292, 40],
+    hill: [34, 80], village: [80, 80], forest: [140, 80], mossArena: [188, 80], caves: [236, 80], swamp: [292, 80], mireArena: [346, 80],
+    sewer: [56, 118], crypt: [104, 118],
+    throne: [188, 134], castle: [236, 134], wyrmArena: [292, 134], snow: [346, 134], ridge: [346, 166],
+  };
+  // 一次性地圖和房間，在地圖上算在哪一格
+  const ATLAS_SAME = { treeHeart: 'forest', oldLift: 'caves', tiltBell: 'swamp', frostTower: 'snow', owlNest: 'canopy', loomHall: 'abyss', bellCrypt: 'chapel', peakAltar: 'ridge', collapse: 'caves', mirror: 'village', ruin: 'castle', night: 'castle', school: 'castle', lesson: 'castle', quay: 'castle', crossing: 'castle', beacon: 'castle', playhouse: 'castle', rigging: 'castle', curtain: 'castle', wheatfield: 'castle', starmill: 'castle', bakery: 'castle', shade: 'village', arena: 'village', course: 'village', drill: 'village', mine: 'caves' };
+
+  root.STORY = { ATLAS, ATLAS_SAME, WISHES, PAIRS, ECHOES, VISITORS, needsLesson, needsPost, needsStage, needsOven, chapterOf, epilogue, SPEAKERS, TRIGGERS, OUTRO, CHAPTERS, LAST_LAMP, MEMORIES, CHILD, CLUES, RUMORS, BARKS, CAMP, TALK, SIDE, NPC_NAMES, objective, progress };
   if (typeof module !== 'undefined') module.exports = root.STORY;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -6966,6 +6980,10 @@
     homing: { name: '追蹤', desc: '射出去的東西自己找敵人' },
     split:  { name: '分裂', desc: '打中後裂成三發' },
     bounce: { name: '彈跳', desc: '打中後彈向下一個敵人' },
+    toss:    { name: '擲金', every: 3, desc: '每第 3 下花 4 金幣，炸出一大片金幣' },
+    meteors: { name: '流星雨', every: 6, desc: '每第 6 下召三顆星砸向附近敵人' },
+    twin:    { name: '雙矢', desc: '每一箭都多跟著一支影箭' },
+    reap:    { name: '收割', desc: '血量剩四分之一的小怪直接收走；對王每第 3 下重斬' },
   };
   // 兩種屬性疊在同一個敵人身上就引爆：換人接招的理由
   const REACTIONS = [
@@ -6984,6 +7002,7 @@
       gale:    { name: '斷風彎刀', atk: 7,  element: null,   trait: 'wave',   desc: '揮起來會有哨音。', cost: 180 },
       thunder: { name: '雷鳴巨劍', atk: 9,  element: 'volt', trait: 'chain',  desc: '劍身像一道凝住的閃電。', cost: 220 },
       quake:   { name: '鎮鐘巨鎚', atk: 14, element: null,   trait: 'quake',  desc: '修士敲了三百年的那柄。', from: '鐘骸修士' },
+      ingot:   { name: '千兩重劍', atk: 16, element: null,   trait: 'toss',   desc: '劍身是一整條金磚打的。錢就是力量。', cost: 900 },
       dawn:    { name: '曙光聖劍', atk: 15, element: 'burn', trait: 'pillar', desc: '月蝕底下唯一的白天。', from: '月蝕迴廊第 10 波' },
     },
     witch: {
@@ -6994,6 +7013,7 @@
       storm:    { name: '雷雲法杖', atk: 7,  element: 'volt', trait: 'chain',  desc: '杖頭關著一朵小雷雲。', cost: 200 },
       owl:      { name: '梟羽法杖', atk: 9,  element: null,   trait: 'homing', desc: '魔彈學會了盯著獵物。', from: '梟后' },
       snowbell: { name: '雪鈴法杖', atk: 12, element: 'slow', trait: 'split',  desc: '每一聲鈴都碎成三片。', from: '雪嶺巨猿' },
+      comet:    { name: '彗尾法杖', atk: 13, element: 'mana', trait: 'meteors', desc: '杖頭拖著一條永遠燒不完的尾巴。', cost: 900 },
       nova:     { name: '爆星法杖', atk: 13, element: 'burn', trait: 'boom',   desc: '裡面是一顆快要炸開的星。', from: '月蝕迴廊第 15 波' },
     },
     archer: {
@@ -7003,6 +7023,7 @@
       crackle:  { name: '爆竹弓',   atk: 7,  element: 'burn', trait: 'boom',   desc: '村裡祭典剩下的材料做的。', cost: 200 },
       web:      { name: '晶絲弓',   atk: 9,  element: 'volt', trait: 'bounce', desc: '弦是織晶母的絲。', from: '織晶母' },
       frostbow: { name: '霜華弓',   atk: 9,  element: 'slow', trait: 'split',  desc: '箭一碰就開出冰花。', from: '風鳴峽谷封印房' },
+      twin:     { name: '雙月弓',   atk: 10, element: null,   trait: 'twin',   desc: '一張弓兩條弦，天上像多了一個月亮。', cost: 900 },
       hawk:     { name: '獵隼弓',   atk: 10, element: null,   trait: 'homing', desc: '放手之後不用再看。', from: '月蝕迴廊第 5 波' },
     },
     rogue: {
@@ -7012,6 +7033,7 @@
       paw:     { name: '招財貓爪', atk: 5,  element: null,   trait: 'gold',   desc: '喵老闆堅持這是兵器。', cost: 150 },
       fang:    { name: '雷牙雙刃', atk: 6,  element: 'volt', trait: 'chain',  desc: '兩把一碰就冒火花。', cost: 200 },
       crimson: { name: '赤月雙刃', atk: 8,  element: 'burn', trait: 'leech',  desc: '喝過血的刀會發亮。', from: '月鐘樓封印房' },
+      reaper:  { name: '月鐮雙刃', atk: 10, element: null,   trait: 'reap',   desc: '影部禁庫裡封著的那一對。', cost: 900 },
       tide:    { name: '引潮刃',   atk: 9,  element: 'slow', trait: 'vortex', desc: '水道深處撈上來的。', from: '地下水道封印房' },
     },
   };
@@ -7023,11 +7045,13 @@
     seal_tower: [['rogue', 'crimson']], seal_gorge: [['archer', 'frostbow']], seal_sewer: [['rogue', 'tide']],
   };
   const WAVE_WEAPONS = { 5: ['archer', 'hawk'], 10: ['knight', 'dawn'], 15: ['witch', 'nova'] };
-  const FORGE_COST = [80, 200, 400];
+  // 前三級是一般強化；+4 以後是「精煉」，越來越貴，後期的金幣花在這裡
+  const FORGE_COST = [80, 200, 400, 500, 700, 900, 1100, 1300, 1500, 1700];
+  const AWAKEN = 5; // +5 覺醒：招牌特效再早一下發動
   const forgeLevel = (g, id) => (g.stats.forge && g.stats.forge[id]) || 0;
   function forge(g, kind, id) {
     const lv = forgeLevel(g, id);
-    if (!WEAPONS[kind][id] || !g.stats.owned[id] || lv >= 3 || g.stats.coins < FORGE_COST[lv]) return false;
+    if (!WEAPONS[kind][id] || !g.stats.owned[id] || lv >= FORGE_COST.length || g.stats.coins < FORGE_COST[lv]) return false;
     g.stats.coins -= FORGE_COST[lv];
     g.stats.forge[id] = lv + 1;
     return true;
@@ -7061,6 +7085,10 @@
     { name: '治癒藥水', desc: '回復 3 點生命（H 使用）', cost: 15, can: s => s.potions < (s.wear.includes('gourd') ? 8 : 5), buy: s => s.potions++ },
     { name: '月銀護符', desc: '生命上限 +1（加滿 4 之後改加攻擊）', cost: 60, can: s => s.charm < 2, buy: s => { s.charm++; } },
     { name: '星紋磨刀石', desc: '攻擊力 +2', cost: 80, can: s => s.whet < 3, buy: s => { s.whet++; } },
+    buyWeapon('knight', 'ingot'),
+    buyWeapon('witch', 'comet'),
+    buyWeapon('archer', 'twin'),
+    buyWeapon('rogue', 'reaper'),
     buyWeapon('knight', 'silver'),
     buyWeapon('witch', 'crystal'),
     buyWeapon('archer', 'moonbow'),
@@ -7210,8 +7238,10 @@
     return r;
   }
   const xpNeed = lv => 20 + lv * 18;
+  // 前三級每級 +4，之後每級 +2
+  const forgedAtk = (g, kind, id) => WEAPONS[kind][id].atk + Math.min(3, forgeLevel(g, id)) * 4 + Math.max(0, forgeLevel(g, id) - 3) * 2;
   const weaponOf = (g, kind = g.char) => WEAPONS[kind][g.stats.weapon[kind]];
-  const power = (g, kind = g.char) => Math.round((g.stats.level - 1) * 1.2 + g.stats.whet * 2 + (weaponOf(g, kind).atk + forgeLevel(g, g.stats.weapon[kind]) * 4) * 0.6) + boon(g, 'atk') * 4 + Math.max(0, growth(g) - GROW_CAP) * 2;
+  const power = (g, kind = g.char) => Math.round((g.stats.level - 1) * 1.2 + g.stats.whet * 2 + forgedAtk(g, kind, g.stats.weapon[kind]) * 0.6) + boon(g, 'atk') * 4 + Math.max(0, growth(g) - GROW_CAP) * 2;
   // 羈絆：每 2 點升一級（最多 2 級），換上場冷卻變短、大招變強
   const bondLv = (g, c) => Math.min(2, Math.floor((g.bond[c] || 0) / 2));
   function equip(g, kind, id) {
@@ -8526,8 +8556,13 @@
 
   function stepMenu(g, press) {
     const m = g.menu, n = m.list.length + 1;
-    if (press.up) { m.sel = (m.sel + n - 1) % n; emit(g, 'blip'); }
-    if (press.down) { m.sel = (m.sel + 1) % n; emit(g, 'blip'); }
+    if (m.kind === 'travel') {
+      const dx = press.right ? 1 : press.left ? -1 : 0, dy = dx ? 0 : press.down ? 1 : press.up ? -1 : 0;
+      if (dx || dy) { m.sel = travelStep(g, m, dx, dy); emit(g, 'blip'); }
+    } else {
+      if (press.up) { m.sel = (m.sel + n - 1) % n; emit(g, 'blip'); }
+      if (press.down) { m.sel = (m.sel + 1) % n; emit(g, 'blip'); }
+    }
     if (m.kind === 'duel' && (g.flags.boss4 || g.ng) && (press.left || press.right)) {
       m.variant = !m.variant; emit(g, 'blip');
     }
@@ -9156,6 +9191,8 @@
     if (g.versus) s.vsPower = g.vsPower();
     if (w.trait === 'homing' && ['bolt', 'arrow', 'piercer', 'meteor'].includes(s.kind)) s.homing = true;
     g.shots.push(s);
+    if (w.trait === 'twin' && !g.versus && (s.kind === 'arrow' || s.kind === 'piercer'))
+      g.shots.push(Object.assign({}, s, { y: s.y - 7, dmg: Math.round(s.dmg * 0.5), hits: [] }));
   };
   // 劍氣與震波：揮出去的那一刻發動
   function swingTrait(g, aim) {
@@ -9779,15 +9816,31 @@
   function weaponHit(g, e, kind, move) {
     if (!move || kind === 'burn' || kind === 'proc' || kind === 'ult') return;
     const w = g.src ? g.src.w : weaponOf(g), t = TRAITS[w.trait];
-    if (!t || !t.every) return;
+    if (!t) return;
     const lv = g.src ? g.src.lv : forgeLevel(g, g.stats.weapon[g.char]);
+    if (w.trait === 'reap') return reap(g, e, 6 + power(g) + lv * 4);
+    if (!t.every) return;
     g.procN[w.trait] = (g.procN[w.trait] || 0) + 1;
-    if (g.procN[w.trait] < Math.max(2, t.every - (lv >= 3 ? 1 : 0))) return;
+    if (g.procN[w.trait] < Math.max(2, t.every - (lv >= 3 ? 1 : 0) - (lv >= AWAKEN ? 1 : 0))) return;
     g.procN[w.trait] = 0;
     proc(g, e, w.trait, 6 + power(g) + lv * 4);
   }
+  function reap(g, e, dmg) {
+    if (e.dead || ENEMY[e.type].fixed) return;
+    const big = ENEMY[e.type].boss || ENEMY[e.type].miniboss || e.instructor || e.type === 'duelist';
+    const low = !big && e.hp <= e.maxHp * 0.25;
+    if (!low) {
+      if (!big) return;
+      g.procN.reap = (g.procN.reap || 0) + 1;
+      if (g.procN.reap < 3) return;
+      g.procN.reap = 0;
+    }
+    emit(g, 'proc', { name: TRAITS.reap.name, trait: 'reap', x: e.x + e.w / 2, y: e.y });
+    damageEnemy(g, e, low ? e.hp + 1 : Math.round(dmg * 1.5), 0, null, 'proc');
+  }
   function proc(g, e, trait, dmg) {
     const x = e.x + e.w / 2, y = e.y + e.h / 2, p = g.player, boss = ENEMY[e.type].boss;
+    if (trait === 'toss' && g.stats.coins < 4) return;
     if (trait !== 'mana') emit(g, 'proc', { name: TRAITS[trait].name, trait, x, y: e.y });
     if (trait === 'mana') { p.mp = Math.min(100, p.mp + 5); emit(g, 'motes', { x, y, color: '#6ff0e0' }); }
     else if (trait === 'ember') g.hazards.push({ kind: 'wildfire', friendly: true, dmg: Math.max(3, Math.round(dmg * 0.4)), x: x - 20, y: e.y + e.h - 14, w: 40, h: 14, t: 0, warn: 0, life: 100 });
@@ -9815,6 +9868,19 @@
     else if (trait === 'echo') g.delayed.push({ t: 12, e, dmg: Math.round(dmg * 0.7), echo: true });
     else if (trait === 'leech') { if (p.hp < maxHp(g)) { p.hp++; emit(g, 'heal', { x: p.x, y: p.y }); } emit(g, 'motes', { x, y, color: '#ff5a6a' }); }
     else if (trait === 'gold') { g.stats.coins += 1 + Math.floor(Math.random() * 3); emit(g, 'coins', { x, y }); }
+    else if (trait === 'toss') {
+      g.stats.coins -= 4;
+      emit(g, 'coins', { x, y }); emit(g, 'boom', { x, y, r: 48, star: true });
+      burst(g, x, y, 48, Math.round(dmg * 2.2), null, 'proc');
+    } else if (trait === 'meteors') {
+      const near = g.enemies.filter(o => !o.dead && Math.hypot(o.x - e.x, o.y - e.y) < 170);
+      if (!near.length) near.push(e);
+      for (let i = 0; i < 3; i++) {
+        const o = near[i % near.length], tx = o.x + o.w / 2, ty = o.y + o.h / 2;
+        g.delayed.push({ t: 14 + i * 9, x: tx, y: ty, e: o, dmg, star: true });
+        emit(g, 'starfall', { x: tx, y: ty });
+      }
+    }
     else if (trait === 'vortex') {
       emit(g, 'vortex', { x, y });
       for (const o of g.enemies) {
@@ -10085,22 +10151,77 @@
     return Object.values(g.lit).sort((a, b) => order.indexOf(a.map) - order.indexOf(b.map) || a.x - b.x);
   }
 
-  // 在月燈旁休息時：列出別的燈，預設停在「留在這裡」
-  function openTravel(g) {
-    const list = litLamps(g).filter(l => !(l.map === g.mapId && l.x === g.lamp.x));
-    if (list.length) g.menu = { kind: 'travel', sel: list.length, list };
+  const atlasNode = id => ST.ATLAS_SAME[id] || id;
+  // 傳送清單：走過的月燈，再加上「直接開始下一章」（第七到第十章的入口藏在古堡頂樓，不好找）
+  function travelList(g) {
+    const list = litLamps(g);
+    const door = g.noStory || !g.flags.c6_done ? null : portalTarget(g, { to: 'throne', dest: { x: 0, y: 0 } });
+    if (door && door.to !== 'throne' && !inChapterRoom(g.mapId)) list.push({ map: door.to, x: door.x, y: door.y, chapter: true });
+    return list;
+  }
+  // 兩張圖之間隔幾道門
+  function hops(from, to) {
+    const seen = { [from]: 0 }, queue = [from];
+    while (queue.length) {
+      const id = queue.shift();
+      if (id === to) return seen[id];
+      for (const e of W.ROOMS[id]({}).ents) if (e.type === 'portal' && !e.when && !(e.to in seen)) { seen[e.to] = seen[id] + 1; queue.push(e.to); }
+    }
+    return Infinity;
+  }
+  // 往目前目標走，清單裡哪一項最近；沒有就 -1
+  function travelHint(g, list) {
+    const chapter = list.findIndex(l => l.chapter);
+    if (chapter >= 0) return chapter;
+    const goal = !g.noStory && ST.goal && ST.goal(g);
+    if (!goal) return -1;
+    let best = -1, score = Infinity;
+    list.forEach((l, i) => {
+      const n = hops(l.map, goal.map), v = n * 100000 + (l.map === goal.map ? Math.abs(l.x - goal.x) : 0);
+      if (v < score) { best = i; score = v; }
+    });
+    return best;
+  }
+  // 在地圖上按方向鍵。同一格有兩盞燈時先左右換燈，再跳到那個方向最近的一格
+  function travelStep(g, m, dx, dy) {
+    const node = i => atlasNode(i < m.list.length ? m.list[i].map : g.mapId);
+    const here = node(m.sel), at = ST.ATLAS[here];
+    const at_ = id => m.list.map((l, i) => i).filter(i => node(i) === id);
+    if (dx) {
+      const same = at_(here), k = same.indexOf(m.sel);
+      if (k >= 0 && same[k + dx] !== undefined) return same[k + dx];
+    }
+    let best = null, score = Infinity;
+    for (const l of m.list) {
+      const id = atlasNode(l.map), to = ST.ATLAS[id];
+      if (id === here || !to || !at) continue;
+      const along = (to[0] - at[0]) * dx + (to[1] - at[1]) * dy;
+      const side = Math.abs((to[0] - at[0]) * dy) + Math.abs((to[1] - at[1]) * dx);
+      if (along > 0 && along + side * 2 < score) { best = id; score = along + side * 2; }
+    }
+    if (!best) return m.sel;
+    const found = at_(best);
+    return found.find(i => m.list[i].chapter) ?? found[dx < 0 ? found.length - 1 : 0];
   }
 
-  // 暫停選單的「月燈傳送」：任何地方都叫得出來（不回血），預設停在上次的燈。
+  // 在月燈旁休息時：打開地圖，游標停在「留在這裡」
+  function openTravel(g) {
+    const list = travelList(g).filter(l => l.chapter || !(l.map === g.mapId && l.x === g.lamp.x));
+    if (list.length) g.menu = { kind: 'travel', sel: list.length, list, hint: travelHint(g, list) };
+  }
+
+  // 暫停選單的「地圖與傳送」：任何地方都叫得出來（不回血），預設停在離目標最近的地方。
   // 劇情地圖、試煉、王戰、演出中不行
   function travelMenu(g) {
     // 新章節的房間沒有門和燈，但要能回村補給；打到一半不行
     const home = g.map.ents.some(e => e.type === 'portal' || e.type === 'lamp') || inChapterRoom(g.mapId);
     if (!home || g.enemies.some(e => e.cine && !e.dead) || g.trial || g.transition || g.dead || g.scene || g.dialog || g.enemies.some(e => ENEMY[e.type].boss && !e.dead)) return 'busy';
-    const list = litLamps(g);
+    const list = travelList(g);
     if (!list.length) return 'none';
     g.shop = null;
-    g.menu = { kind: 'travel', sel: Math.max(0, list.findIndex(l => l.map === g.lamp.map && l.x === g.lamp.x)), list };
+    const hint = travelHint(g, list);
+    const sel = hint >= 0 ? hint : Math.max(0, list.findIndex(l => l.map === g.lamp.map && l.x === g.lamp.x));
+    g.menu = { kind: 'travel', sel, list, hint };
     return 'ok';
   }
 
@@ -11399,9 +11520,9 @@
 
   const TOOLS = { TILE, ENEMY, heroId, floorOf: g => (g.map.floor || g.map.h - 2) * TILE, shoot, shootBeam, emit, onScreen, hit, moveX, floorAt, addPoise, canLaunch, untouchable, heal: healParty, damage: damageEnemy };
   const api = {
-    medal, exposed, TOOLS, CURIOS, CURIO_SLOTS, toggleCurio, potionMax, CANDLES, candlesLit, duelList, ALL_IDS, kitOf, heroId, setHero, ownedOf, setTeam, canRegroup, drawHero, leaveRide, recruit, hasPerk, createGame, newRound, travelMenu, hiddenNear, step, loadMap, serialize, maxHp, xpNeed, power, portalLocked, portalTarget, tileAt,
+    medal, exposed, TOOLS, CURIOS, CURIO_SLOTS, toggleCurio, potionMax, CANDLES, candlesLit, duelList, ALL_IDS, kitOf, heroId, setHero, ownedOf, setTeam, canRegroup, drawHero, leaveRide, recruit, hasPerk, createGame, newRound, travelMenu, travelStep, hiddenNear, step, loadMap, serialize, maxHp, xpNeed, power, portalLocked, portalTarget, tileAt,
     ENEMY, SHOP, QUESTS, INPUTS, ABILITY, WEAPONS, LOOT, weaponOf, equip, lootValue,
-    countChests, chestsOpened, chestsIn, spawnEnemy, HUNTS, huntOpen, huntCount, poiseOf, BESTIARY, MASTERY, killCount, completion, MILESTONES, legacyFlags, TRAITS, ELEMENTS, REACTIONS, BOSS_WEAPONS, WAVE_WEAPONS, FORGE_COST, forgeLevel, forge,
+    countChests, chestsOpened, chestsIn, spawnEnemy, HUNTS, huntOpen, huntCount, poiseOf, BESTIARY, MASTERY, killCount, completion, MILESTONES, legacyFlags, TRAITS, ELEMENTS, REACTIONS, BOSS_WEAPONS, WAVE_WEAPONS, FORGE_COST, AWAKEN, forgedAtk, forgeLevel, forge,
     moverAt, CHAR_IDS, CHARS, DIFF, ENTRY_CD, POISE, SEALS, SEAL_COST, sealOwned, sealSlots, sealLevel, toggleSeal, upgradeSeal, BOONS, rankOf, solid, canUse, clueCount, startDrill, CLUE_TOTAL, RANKS, HOOK_R, partyOf, restParty, fmtTime, bondLv,
   };
   root.CORE = api;
@@ -20489,7 +20610,7 @@
   // 暫停只留常用的，調整類的收進「設定」
   const pauseItems = () => (sub === 'settings'
     ? [`難度：${CORE.DIFF[g.diff].name}`, AUDIO.muted ? '聲音：關' : '聲音：開', options.shake ? '畫面震動：開' : '畫面震動：關', '操作說明', '返回']
-    : ['繼續', '手記與地圖', '夥伴與編隊', '背包與裝備', '月印', ...(Object.keys(g.stats.curios).length ? ['奇物'] : []), '設定', g.ride ? '下車回礦坑' : '月燈傳送', '回到標題']);
+    : ['繼續', '手記與地圖', '夥伴與編隊', '背包與裝備', '月印', ...(Object.keys(g.stats.curios).length ? ['奇物'] : []), '設定', g.ride ? '下車回礦坑' : '地圖與傳送', '回到標題']);
   // 只列得出撿到過的奇物
   let curioSel = 0;
   const curioIds = () => Object.keys(CORE.CURIOS).filter(id => g.stats.curios[id]);
@@ -20560,9 +20681,9 @@
       clearTaps();
     } else if (mode === 'journal') { // 五頁：手記／圖鑑／完成度／前情／記憶，← → 翻頁
       const n = CORE.BESTIARY.length;
-      if (k === 'left' || k === 'right') { page = (page + (k === 'left' ? 4 : 1)) % 5; AUDIO.play('blip'); }
-      else if (page === 4 && (k === 'up' || k === 'down')) { memo = (memo + (k === 'up' ? 5 : 1)) % 6; AUDIO.play('blip'); }
-      else if (page === 1 && (k === 'up' || k === 'down')) { beast = (beast + (k === 'up' ? n - 1 : 1)) % n; AUDIO.play('blip'); }
+      if (k === 'left' || k === 'right') { page = (page + (k === 'left' ? 5 : 1)) % 6; AUDIO.play('blip'); }
+      else if (page === 5 && (k === 'up' || k === 'down')) { memo = (memo + (k === 'up' ? 5 : 1)) % 6; AUDIO.play('blip'); }
+      else if (page === 2 && (k === 'up' || k === 'down')) { beast = (beast + (k === 'up' ? n - 1 : 1)) % n; AUDIO.play('blip'); }
       else if (confirm || back || k === 'journal') mode = 'play';
       clearTaps();
     } else if (mode === 'ending') { // 結局畫面 → 後日談（一頁最多三人）→ 回到世界
@@ -20742,7 +20863,7 @@
     else if (item === '奇物') { mode = 'curios'; curioSel = 0; }
     else if (item === '手記與地圖') mode = 'journal';
     else if (item === '下車回礦坑') { CORE.leaveRide(g); mode = 'play'; }
-    else if (item === '月燈傳送') { // 隨時挑一盞走過的燈傳過去，卡住時也靠它
+    else if (item === '地圖與傳送') { // 隨時挑一盞走過的燈傳過去，卡住時也靠它
       const r = CORE.travelMenu(g);
       if (r === 'ok') mode = 'play';
       else { toast = { text: r === 'none' ? '還沒走到任何一盞月燈' : '劇情、試煉或王戰中不能傳送', t: 120 }; AUDIO.play('deny'); }
@@ -20807,7 +20928,7 @@
   const slashStyle = () => { const w = CORE.weaponOf(g), s = weaponStyle(); return Object.assign({}, s, { element: elementLook(), spark: w.element ? null : w.trait ? s.trail[1] : null }); };
   // 各角色武器尖端大概的位置（相對身體中心）
   const TIP = { knight: [17, 2], witch: [9, -6], archer: [8, -3], rogue: [10, 0] };
-  const TRAIT_COLOR = { ember: '#ff9a3a', freeze: '#bfefff', chain: '#fff27a', boom: '#ffb04a', pillar: '#fff3b0', star: '#ffe08a', echo: '#f0a0ff', leech: '#ff8d7c', gold: '#f2c14e', vortex: '#8fd0ff' };
+  const TRAIT_COLOR = { ember: '#ff9a3a', freeze: '#bfefff', chain: '#fff27a', boom: '#ffb04a', pillar: '#fff3b0', star: '#ffe08a', echo: '#f0a0ff', leech: '#ff8d7c', gold: '#f2c14e', vortex: '#8fd0ff', toss: '#ffd23c', meteors: '#9ff0ff', twin: '#d9ccff', reap: '#7affc0' };
   // 放箭、唸咒：屬性從弓口、杖頭往前噴（近戰的屬性畫在刀光上）
   function muzzleFx(aim) {
     const p = g.player, w = CORE.weaponOf(g);
@@ -21698,6 +21819,122 @@
     return mapName(l.map) + (xs.length > 1 ? (l.x === Math.min(...xs) ? '・西' : '・東') : '');
   }
 
+  // ---------- 世界地圖（手記第一頁和傳送共用） ----------
+  const SIDE_HINT = { ruins: '星見丘上', belltower: '村中鐘樓', sewer: '村中水井', crypt: '村中鐵門', gorge: '森林中段', canopy: '森林東側', abyss: '礦坑東側', chapel: '沼澤東側', ridge: '雪原東側' };
+  // 走得過去的路（和地圖裡的傳送門一致）
+  const ROADS = [['hill', 'village'], ['village', 'forest'], ['forest', 'mossArena'], ['mossArena', 'caves'], ['caves', 'swamp'], ['swamp', 'mireArena'], ['mireArena', 'snow'], ['snow', 'wyrmArena'], ['wyrmArena', 'castle'], ['castle', 'throne'],
+    ['hill', 'ruins'], ['village', 'belltower'], ['village', 'sewer'], ['village', 'crypt'], ['forest', 'gorge'], ['forest', 'canopy'], ['caves', 'abyss'], ['swamp', 'chapel'], ['snow', 'ridge']];
+  // 每一格的小圖示，(x, y) 是中心
+  function atlasIcon(id, x, y) {
+    const r = (dx, dy, w, h, c) => R.rect(x + dx, y + dy, w, h, c);
+    const peak = (dx, w, h, c, cap) => { for (let i = 0; i < h; i++) { const half = Math.ceil((i + 1) * w / h / 2); r(dx - half, 5 - h + i, half * 2, 1, i < h / 3 && cap ? cap : c); } };
+    const tree = (dx, c) => { r(dx - 1, 2, 2, 3, '#7a5236'); peak(dx, 8, 9, c); };
+    const house = (dx, w, roof) => { r(dx - w / 2, -1, w, 6, '#e8d3a8'); peak(dx, 0, 0, roof); for (let i = 0; i < 4; i++) r(dx - i - 1, -5 + i, (i + 1) * 2, 1, roof); r(dx - 1, 2, 2, 3, '#5a3a2a'); };
+    switch (id) {
+      case 'village': house(-4, 7, '#c4513f'); house(5, 6, '#d9803c'); break;
+      case 'hill': peak(0, 18, 7, '#6d8f55'); r(-1, -8, 2, 6, '#d8d0f0'); r(-2, -9, 4, 2, '#ffd86a'); break;
+      case 'forest': tree(-5, '#3f8a5a'); tree(4, '#56a86a'); tree(0, '#2f6e4c'); break;
+      case 'gorge': peak(-5, 9, 10, '#8a6a52'); peak(5, 9, 10, '#8a6a52'); r(-1, 3, 2, 2, '#7ad0e8'); break;
+      case 'canopy': r(-1, -1, 3, 6, '#7a5236'); R.ctx.fillStyle = '#3f8a5a'; R.disc(x, y - 3, 6, R.ctx); r(-3, -5, 2, 2, '#ffd86a'); break;
+      case 'mossArena': R.ctx.fillStyle = '#4f9a54'; R.disc(x, y, 5, R.ctx); r(-3, -2, 2, 2, '#1c1830'); r(2, -2, 2, 2, '#1c1830'); break;
+      case 'caves': peak(0, 18, 10, '#6a5a86'); r(-3, -1, 6, 6, '#171226'); r(3, 0, 2, 3, '#7ae8e0'); break;
+      case 'abyss': for (const [dx, h, c] of [[-4, 7, '#b487e8'], [0, 11, '#d6b4ff'], [4, 6, '#8b5cc7']]) r(dx - 1, 5 - h, 3, h, c); break;
+      case 'swamp': r(-7, 3, 14, 2, '#4a8a80'); for (const dx of [-5, -2, 3, 5]) r(dx, -3 + (dx & 1), 1, 6, '#8fb35a'); r(-1, -1, 3, 4, '#c9a7f0'); break;
+      case 'mireArena': R.ctx.fillStyle = '#8b5cc7'; R.disc(x, y + 1, 4, R.ctx); r(-5, -3, 10, 1, '#3a2452'); peak(0, 6, 9, '#3a2452'); break;
+      case 'chapel': r(-4, -2, 8, 7, '#8a90b0'); peak(0, 0, 0, '#000'); for (let i = 0; i < 5; i++) r(-i - 1, -7 + i, (i + 1) * 2, 1, '#5f6488'); r(-1, 0, 2, 5, '#1c1830'); break;
+      case 'snow': peak(-3, 12, 11, '#7f9ec4', '#f4f8ff'); peak(5, 9, 8, '#9ab8d8', '#f4f8ff'); break;
+      case 'ridge': peak(0, 14, 11, '#7f9ec4', '#f4f8ff'); r(-1, -10, 1, 4, '#d8d0f0'); r(0, -10, 3, 2, '#e4472f'); break;
+      case 'wyrmArena': R.ctx.fillStyle = '#9fd8f0'; R.disc(x, y, 5, R.ctx); r(-4, -7, 2, 4, '#f4f8ff'); r(2, -7, 2, 4, '#f4f8ff'); r(-2, -1, 1, 2, '#1c1830'); r(2, -1, 1, 2, '#1c1830'); break;
+      case 'castle': r(-8, -1, 16, 6, '#8a7f96'); for (const dx of [-8, -2, 4]) { r(dx, -6, 4, 6, '#a298ac'); r(dx, -8, 1, 2, '#a298ac'); r(dx + 3, -8, 1, 2, '#a298ac'); } r(-1, 1, 3, 4, '#1c1830'); break;
+      case 'throne': R.ctx.fillStyle = '#3a1c2e'; R.disc(x, y - 1, 7, R.ctx); R.ctx.fillStyle = '#e4472f'; R.disc(x, y - 1, 5, R.ctx); R.ctx.fillStyle = '#140f20'; R.disc(x + 2, y - 2, 4, R.ctx); break;
+      case 'ruins': r(-7, 2, 14, 2, '#7a8ab0'); r(-5, -6, 3, 8, '#a8b4d8'); r(3, -3, 3, 5, '#a8b4d8'); r(-2, 6, 4, 1, '#7ae8e0'); break;
+      case 'belltower': r(-3, -6, 6, 11, '#c0a078'); r(-4, -8, 8, 2, '#c4513f'); r(-1, -4, 2, 3, '#ffd86a'); break;
+      case 'sewer': r(-5, -1, 10, 6, '#6a7a88'); r(-3, 0, 6, 3, '#4ab0c8'); r(-6, -3, 12, 2, '#8a9aa8'); break;
+      case 'crypt': r(-5, -5, 10, 10, '#5a5470'); r(-3, -3, 6, 8, '#140f20'); r(-1, -1, 2, 2, '#ffd86a'); break;
+    }
+  }
+  function atlasScreen(menu) {
+    const AT = STORY.ATLAS, same = id => STORY.ATLAS_SAME[id] || id;
+    const goal = STORY.goal(g), goalNode = goal && same(goal.map), here = same(g.mapId);
+    const picked = menu && menu.list[menu.sel];
+    const sel = menu ? (picked ? same(picked.map) : here) : null;
+    // 夜色地圖紙：星星、各地的底色
+    R.rect(0, 0, UW, UH, '#141126');
+    R.panel(4, 20, 376, 166);
+    R.rect(7, 23, 370, 160, '#1b1a36');
+    for (const [x, y, w, h, c] of [[14, 58, 100, 80, '#24303a'], [120, 26, 76, 72, '#1d3232'], [208, 26, 56, 72, '#2a2242'], [266, 26, 96, 70, '#1e2e38'], [316, 104, 58, 78, '#283450'], [166, 110, 140, 52, '#2e2036']]) {
+      R.rect(x, y + 4, w, h - 8, c); R.rect(x + 4, y, w - 8, h, c);
+    }
+    for (let i = 0; i < 46; i++) { const x = 10 + (i * 97) % 364, y = 26 + (i * 53) % 154; R.rect(x, y, 1, 1, (i + Math.floor(tick / 20)) % 7 ? '#4a4770' : '#c9c1ff'); }
+    // 路：走過的是亮的虛線
+    for (const [a, b] of ROADS) {
+      const [x1, y1] = AT[a], [x2, y2] = AT[b], n = Math.max(1, Math.round(Math.hypot(x2 - x1, y2 - y1) / 5));
+      const open = g.visited[a] && g.visited[b];
+      for (let i = 1; i < n; i++) R.rect(Math.round(x1 + (x2 - x1) * i / n), Math.round(y1 + (y2 - y1) * i / n), 2, 2, open ? '#e8d3a8' : '#514b72');
+    }
+    for (const id in AT) {
+      const [x, y] = AT[id], seen = g.visited[id] || id === goalNode;
+      R.ctx.fillStyle = sel === id ? '#4a3f6e' : '#141126'; R.disc(x, y, 12, R.ctx);
+      R.ctx.globalAlpha = seen ? 1 : 0.3; atlasIcon(id, x, y); R.ctx.globalAlpha = 1;
+      R.text(seen ? mapName(id) : SIDE_HINT[id] || '？？？', x, y + 17, { size: 6, bold: sel === id || goalNode === id, align: 'center', color: sel === id ? '#ffe08a' : seen ? '#f4f0e8' : '#8a83b0' });
+      if (!menu) {
+        const [opened, total] = g.visited[id] ? CORE.chestsIn(g, id) : [0, 0];
+        if (total) R.text(`${opened}/${total}`, x + 13, y + 6, { size: 4.5, color: opened === total ? '#9ff58a' : '#b9c3d6' });
+      }
+      // 點亮的月燈
+      if (Object.values(g.lit).some(l => l.map === id)) { R.rect(x - 13, y - 6, 3, 4, '#ffd86a'); R.rect(x - 12, y - 8, 1, 2, '#fff3b0'); }
+      if (g.hunt && CORE.HUNTS.find(h => h.id === g.hunt).map === id) R.text('懸賞', x + 16, y - 7, { size: 5, color: '#ff8d7c' });
+    }
+    // 下一步：閃爍的金圈和星星
+    if (goalNode && AT[goalNode]) {
+      const [x, y] = AT[goalNode], bob = Math.round(Math.sin(tick / 9) * 2);
+      for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2 + tick / 40; R.rect(x + Math.cos(a) * 14, y + Math.sin(a) * 14, 2, 2, '#ffd342'); }
+      R.text('★ 下一步', x, y - 19 + bob, { size: 7.5, bold: true, align: 'center', color: '#ffd342' });
+    }
+    // 你在哪
+    if (AT[here]) {
+      const [x, y] = AT[here];
+      headFit(CORE.heroId(g), x + 6, y - 2, 12);
+      R.text('你', x + 20, y + 3, { size: 6.5, bold: true, color: '#8ff0d0' });
+    }
+    // 選取框
+    if (sel && AT[sel]) {
+      const [x, y] = AT[sel], k = tick % 30 < 15 ? 15 : 16;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        R.rect(x + sx * k - (sx > 0 ? 4 : 0), y + sy * k - (sy > 0 ? 1 : 0), 5, 2, '#ffffff');
+        R.rect(x + sx * k - (sx > 0 ? 1 : 0), y + sy * k - (sy > 0 ? 4 : 0), 2, 5, '#ffffff');
+      }
+    }
+    // 下方說明
+    R.rect(0, 187, UW, UH - 187, '#141126');
+    const next = goal ? `下一步：${goal.text}` : '月亮回來了。到處走走，看看大家';
+    if (!menu) {
+      R.text(next, UW / 2, 195, { size: 8, bold: true, align: 'center', color: '#fff3b0' });
+      R.text('★ 目標　小黃火＝點亮的月燈　要傳送：暫停 → 地圖與傳送　M／Esc 關閉', UW / 2, 208, { size: 6, align: 'center', color: '#b9c3d6' });
+      return;
+    }
+    R.rect(0, 0, UW, 19, '#141126');
+    R.text('地圖與傳送', 8, 10, { size: 10, bold: true, color: '#ffe08a' });
+    R.text(next, UW - 8, 10, { size: 7, align: 'right', color: '#fff3b0' });
+    const chapterName = l => { const c = chapterRoomName(l.map); return `開始${c[0]}「${c[1]}」`; };
+    const label = l => (l.chapter ? chapterName(l) : `${lampName(l)}的月燈`);
+    const at = menu.list.map((l, i) => i).filter(i => same(menu.list[i].map) === sel);
+    if (at.length > 1) {
+      let x = UW / 2 - at.length * 55;
+      for (const i of at) {
+        R.rect(x + 2, 189, 106, 12, i === menu.sel ? '#ffe08a' : '#2e2850');
+        R.rect(x + 3, 190, 104, 10, i === menu.sel ? '#7a4a1c' : '#2e2850');
+        R.text(label(menu.list[i]), x + 55, 195, { size: 6.5, bold: i === menu.sel, align: 'center', color: i === menu.sel ? '#ffffff' : '#b9c3d6' });
+        x += 110;
+      }
+    } else R.text(picked ? `傳送到 ${label(picked)}` : '留在這裡', UW / 2, 195, { size: 9, bold: true, align: 'center', color: '#ffffff' });
+    if (menu.hint >= 0 && menu.sel === menu.hint) R.text('★ 離目標最近', UW - 8, 195, { size: 6.5, align: 'right', color: '#ffd342' });
+    R.text('方向鍵 在地圖上選　J 傳送　K 取消', UW / 2, 208, { size: 6.5, align: 'center', color: '#b9c3d6' });
+  }
+  // 房間中途接關時，章節名稱沿用那一章的入口
+  const ROOM_OF = { school: 'school', lesson: 'school', quay: 'quay', crossing: 'quay', beacon: 'quay', playhouse: 'playhouse', rigging: 'playhouse', curtain: 'playhouse', wheatfield: 'wheatfield', starmill: 'wheatfield', bakery: 'wheatfield' };
+  const chapterRoomName = id => STORY.CHAPTERS[ROOM_OF[id]];
+
   const HINTS = { stone: '石封：騎士的重擊打得碎', slit: '影縫：刺客衝刺穿得過', wind: '逆風坑：只有魔女飄得過去', bars: '鈴欄：弓手的箭射得進去' };
   function worldText() {
     const p = g.player, ctx = R.ctx;
@@ -21980,17 +22217,7 @@
     if (g.menu && g.menu.kind === 'trial') trialPanel();
     else if (g.menu && g.menu.kind === 'hunt') huntPanel();
     else if (g.menu && g.menu.kind === 'duel') duelPanel();
-    else if (g.menu) {
-      const items = g.menu.list.map(lampName).concat('留在這裡');
-      const shown = Math.min(12, items.length), from = Math.max(0, Math.min(items.length - shown, g.menu.sel - 6));
-      const h = shown * 13 + 40, top = 108 - h / 2;
-      R.panel(112, top, 160, h);
-      R.text('月燈傳送', 192, top + 10, { size: 9, bold: true, align: 'center', color: '#ffe08a' });
-      items.slice(from, from + shown).forEach((n, i) => R.text((g.menu.sel === from + i ? '▶ ' : '　') + n, 134, top + 24 + i * 13, { size: 8, color: g.menu.sel === from + i ? '#ffe08a' : '#f4f0e8' }));
-      if (from > 0) R.text('▲', 260, top + 24, { size: 7, align: 'center', color: '#bca596' });
-      if (from + shown < items.length) R.text('▼', 260, top + h - 19, { size: 7, align: 'center', color: '#bca596' });
-      R.text('↑↓ 選　J 傳送　K 取消', 192, top + h - 8, { size: 6, align: 'center', color: '#8a90b0' });
-    }
+    else if (g.menu) atlasScreen(g.menu);
     if (g.dead) {
       R.rect(0, 0, UW, UH, `rgba(10,5,15,${Math.min(0.85, (100 - g.dead) / 60)})`);
       deathEye(UW / 2, UH / 2 - 40, Math.max(0, Math.min(1, (80 - g.dead) / 40))); // 你倒下的時候，它睜眼看著
@@ -22082,8 +22309,11 @@
     R.icon(icon('coin', 0), 330, 6); R.text(String(Math.floor(g.stats.coins)), 344, 12.5, { size: 8, bold: true, color: '#ffe08a' });
 
     R.panel(6, 24, 118, 168);
-    ids.forEach((wid, i) => {
-      const it = CORE.WEAPONS[kind][wid], y = 36 + i * 20, has = joined && g.stats.owned[wid];
+    const from = Math.max(0, Math.min(ids.length - 8, bagRow - 4)); // 一次列八把
+    if (from > 0) R.text('▲', 65, 27, { size: 5, align: 'center', color: '#ffe08a' });
+    if (from + 8 < ids.length) R.text('▼', 65, 189, { size: 5, align: 'center', color: '#ffe08a' });
+    ids.slice(from, from + 8).forEach((wid, k) => {
+      const i = from + k, it = CORE.WEAPONS[kind][wid], y = 36 + k * 20, has = joined && g.stats.owned[wid];
       if (bagRow === i) R.rect(9, y - 10, 112, 19.5, 'rgba(242,193,78,0.25)');
       R.ctx.globalAlpha = has ? 1 : 0.3;
       R.icon(weaponIcon(kind, wid), 10, y - 10, 0.85);
@@ -22103,10 +22333,10 @@
       R.text(kills >= 30 ? '精通・月華刃光' : '熟練 ' + kills + '/30　擊倒王 +5', 192, 120, { size: 6, align: 'center', color: '#ffe08a' });
     }
     const tx = 256;
-    R.text(`${w.name}${lv ? `　+${lv}` : ''}`, tx, 36, { size: 10, bold: true, color: own ? '#f4f0e8' : '#a8b0c8' });
+    R.text(`${lv >= CORE.AWAKEN ? '覺醒・' : ''}${w.name}${lv ? `　+${lv}` : ''}`, tx, 36, { size: 10, bold: true, color: own ? '#f4f0e8' : '#a8b0c8' });
     const cur = CORE.WEAPONS[kind][g.stats.weapon[kind]];
-    const val = (x, wid) => Math.round((x.atk + CORE.forgeLevel(g, wid) * 4) * 0.6);
-    const atk = val(w, id), diff = atk - val(cur, g.stats.weapon[kind]);
+    const val = wid => Math.round(CORE.forgedAtk(g, kind, wid) * 0.6);
+    const atk = val(id), diff = atk - val(g.stats.weapon[kind]);
     R.text(`攻擊 +${atk}`, tx, 49, { size: 7.5 });
     if (!on && diff) R.text(`${diff > 0 ? '▲' : '▼'}${Math.abs(diff)}`, tx + 40, 49, { size: 7.5, bold: true, color: diff > 0 ? '#9ff58a' : '#ff8d7c' });
     elemBadge(tx + 62, 49, w.element);
@@ -22115,7 +22345,8 @@
     R.wrap(t ? t.desc : '普普通通，但很順手。', 116, 6.5).slice(0, 3).forEach((l, i) => R.text(l, tx, 71 + i * 8.5, { size: 6.5, color: '#f4f0e8' }));
     R.wrap(w.desc, 116, 6).slice(0, 2).forEach((l, i) => R.text(l, tx, 98 + i * 8, { size: 6, color: '#8a92b0' }));
     R.text(!joined ? `${info.name}還沒加入` : !own ? howToGet(w) : on ? '裝備中' : '按 J 裝備', tx, 115, { size: 6.5, bold: true, color: !own ? '#ffb0a0' : on ? '#9ff58a' : '#ffe08a' });
-    if (own) R.text(lv >= 3 ? '強化已滿' : `按 U 強化（${CORE.FORGE_COST[lv]} 金幣）`, tx, 124, { size: 6.5, color: lv < 3 && g.stats.coins >= CORE.FORGE_COST[lv] ? '#9fe4ff' : '#7a84a0' });
+    const max = CORE.FORGE_COST.length;
+    if (own) R.text(lv >= max ? '精煉已滿' : `按 U ${lv < 3 ? '強化' : lv + 1 === CORE.AWAKEN ? '覺醒' : '精煉'}（${CORE.FORGE_COST[lv]} 金幣）`, tx, 124, { size: 6.5, color: lv < max && g.stats.coins >= CORE.FORGE_COST[lv] ? '#9fe4ff' : '#7a84a0' });
 
     // 隊伍搭配：兩種屬性打在同一個敵人身上會引爆
     R.rect(134, 130, 238, 0.7, 'rgba(201,167,240,0.4)');
@@ -22214,6 +22445,10 @@
       else if (trait === 'chain' && u < 18) for (const [a, b] of [[dx + 17, ground - 9], [dx - 14, ground - 9]]) { const j = () => (Math.random() - 0.5) * 9; const pts = [[dx, mid], [(dx + a) / 2 + j(), (mid + b) / 2 - 8 + j()], [a, b]]; line(pts, '#fff27a', 2.5); line(pts, '#ffffff', 1); }
       else if (trait === 'boom' && u < 22) { c.strokeStyle = '#ffd060'; c.lineWidth = 3 * (1 - u / 22); c.beginPath(); c.arc(dx, mid, 6 + u * 1.3, 0, 6.283); c.stroke(); if (u < 10) dot(dx, mid, 14 - u, '#ff9a3a'); }
       else if (trait === 'wave') { const px = dx + u * 1.6 - 6; for (const [r, color, wide] of [[13, gear.trail[2], 5], [14, gear.trail[0], 2]]) { c.strokeStyle = color; c.lineWidth = wide; c.beginPath(); c.arc(px - 8, mid, r, -1.2, 1.2); c.stroke(); } }
+      else if (trait === 'toss') for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, r = Math.min(26, u * 1.6); dot(dx + Math.cos(a) * r, mid + Math.sin(a) * r * 0.7 + u * u * 0.01, 2.6, i % 2 ? '#ffd23c' : '#fff6b0'); }
+      else if (trait === 'meteors') for (let i = 0; i < 3; i++) { const q = (u - i * 5) / 14; if (q > 0 && q < 1) { const px = dx + (i - 1) * 11 + (1 - q) * 30, py = y + (mid - y) * q; line([[px + 9, py - 12], [px, py]], '#9ff0ff', 2); dot(px, py, 2.6, '#ffffff'); } }
+      else if (trait === 'twin' && u < 14) line([[dx - 16, mid - 9], [dx + 4, mid - 9]], '#d9ccff', 2);
+      else if (trait === 'reap' && u < 20) for (const s of [-1, 1]) line([[dx - 15, mid - s * 15], [dx + 15, mid + s * 15]], '#7affc0', 3 * (1 - u / 20));
       else if (trait === 'quake') for (const s of [-1, 1]) { const px = dx + s * u * 1.4; c.fillStyle = '#eaa93c'; c.beginPath(); c.moveTo(px - 4, ground); c.lineTo(px, ground - 13 * (1 - k)); c.lineTo(px + 4, ground); c.fill(); }
       else if (trait === 'pillar' && u < 24) { const pw = 18 * (1 - u / 24); R.rect(dx - pw / 2, y, pw, ground - y, 'rgba(255,240,170,0.6)'); R.rect(dx - pw / 6, y, pw / 3, ground - y, '#ffffff'); }
       else if (trait === 'star') { if (u < 14) { const q = u / 14, sx = dx + 30 * (1 - q), sy = y + 4 + (mid - y - 4) * q; line([[sx + 12, sy - 14], [sx, sy]], '#ffe08a', 2); dot(sx, sy, 3, '#ffffff'); } else if (u < 30) { c.strokeStyle = '#ffe08a'; c.lineWidth = 2; c.beginPath(); c.arc(dx, mid, (u - 14) * 1.6, 0, 6.283); c.stroke(); } }
@@ -22565,13 +22800,6 @@
     R.text('Esc 返回', UW / 2, 206, { size: 7, align: 'center', color: '#776a86' });
   }
 
-  const NODES = [
-    ['hill', -10, 0], ['village', 26, 0], ['forest', 62, 0], ['mossArena', 98, 0], ['caves', 134, 0], ['swamp', 170, 0],
-    ['mireArena', 170, 22], ['snow', 134, 22], ['wyrmArena', 98, 22], ['castle', 62, 22], ['throne', 26, 22],
-  ];
-  const SIDE_NODES = { crypt: [-40, 22], ruins: [-10, 44], belltower: [34, 44], sewer: [78, 44], gorge: [122, 44], canopy: [214, 0], abyss: [256, 0], chapel: [214, 30], ridge: [256, 30] };
-  // 主線裡的一次性地圖：畫地圖時算在原本那一格
-  const SAME_AS = { treeHeart: 'forest', oldLift: 'caves', tiltBell: 'swamp', frostTower: 'snow', owlNest: 'canopy', loomHall: 'abyss', bellCrypt: 'chapel', peakAltar: 'ridge', collapse: 'caves', mirror: 'village', ruin: 'castle', night: 'castle', school: 'castle', lesson: 'castle', quay: 'castle', crossing: 'castle', beacon: 'castle', playhouse: 'castle', rigging: 'castle', curtain: 'castle', wheatfield: 'castle', starmill: 'castle', bakery: 'castle' };
   function pauseScreen() {
     R.rect(0, 0, UW, UH, 'rgba(10,8,20,0.88)');
     R.text(sub ? '設定' : '暫停', 68, 16, { size: 13, bold: true, align: 'center', color: '#ffe08a' });
@@ -22609,7 +22837,7 @@
   }
 
   const CLUE_IDS = Object.keys(STORY.CLUES);
-  const PAGES = ['守月手記', '怪物圖鑑', '完成度', '前情提要', '碎片記憶'];
+  const PAGES = ['世界地圖', '守月手記', '怪物圖鑑', '完成度', '前情提要', '碎片記憶'];
   const PREMISE = [
     ['這裡是哪', '月鐘村。以前有月亮照著，夜裡的東西不敢靠近。月蝕之夜，月亮裂了。'],
     ['你是誰', '洛恩，守月騎士團的見習生。團長艾德里安是你的老師。'],
@@ -22628,13 +22856,15 @@
   }
   function journalScreen() {
     R.rect(0, 0, UW, UH, '#080512');
-    PAGES.forEach((n, i) => R.text(n, UW / 2 + (i - 2) * 66, 11, { size: i === page ? 11 : 8, bold: i === page, align: 'center', color: i === page ? '#f1e6c9' : '#776a86' }));
-    R.rect(UW / 2 + (page - 2) * 66 - 22, 17, 44, 1, '#e4472f');
-    R.text('← →', 10, 11, { size: 6.5, color: '#b9c3d6' });
-    if (page === 1) return bestiaryPage();
-    if (page === 2) return completionPage();
-    if (page === 3) return premisePage();
-    if (page === 4) return memoryPage();
+    if (page === 0) atlasScreen(null);
+    PAGES.forEach((n, i) => R.text(n, UW / 2 + (i - 2.5) * 60, 11, { size: i === page ? 10 : 7.5, bold: i === page, align: 'center', color: i === page ? '#f1e6c9' : '#776a86' }));
+    R.rect(UW / 2 + (page - 2.5) * 60 - 22, 17, 44, 1, '#e4472f');
+    R.text('← →', 6, 11, { size: 6, color: '#b9c3d6' });
+    if (page === 0) return;
+    if (page === 2) return bestiaryPage();
+    if (page === 3) return completionPage();
+    if (page === 4) return premisePage();
+    if (page === 5) return memoryPage();
     R.panel(8, 20, 368, 22);
     R.text(goalText(), 14, 31, { size: 7.5, color: '#fff3b0' });
     R.panel(8, 46, 368, 70);
@@ -22647,24 +22877,6 @@
     const open = list.filter(q => g.side[q.id].s !== 'done');
     const txt = open.map(q => `${q.title}${q.need ? ` ${Math.min(q.need, sideCount(q))}/${q.need}` : ''}`).join('　') || (list.length ? '聽到的請求都辦完了' : '（和村民聊聊，也許有人需要幫忙）');
     R.text(`受託（順路就好）　${txt}`, 14, 124, { size: 6, color: '#b9c3d6' });
-    R.text('世界地圖（方塊裡是開過的寶箱）', UW / 2, 135, { size: 7, align: 'center', color: '#b9c3d6' });
-    const ox = 92, oy = 148;
-    for (let i = 1; i + 1 < NODES.length; i++) {
-      const [, x1, y1] = NODES[i], [, x2, y2] = NODES[i + 1];
-      R.rect(ox + Math.min(x1, x2), oy + Math.min(y1, y2), Math.abs(x2 - x1) || 1, Math.abs(y2 - y1) || 1, '#6b7590');
-    }
-    R.rect(ox - 2, oy, 38, 1, '#6b7590');
-    // 跑酷地圖：畫在最下排，旁邊寫入口
-    for (const [id, x, y] of NODES.concat(Object.entries(SIDE_NODES).map(([id, p]) => [id, ...p]))) {
-      const seen = g.visited[id], here = (SAME_AS[g.mapId] || g.mapId) === id;
-      const [opened, total] = CORE.chestsIn(g, id);
-      R.rect(ox + x - 6, oy + y - 6, 12, 12, '#140f20');
-      R.rect(ox + x - 5, oy + y - 5, 10, 10, here ? (tick % 30 < 20 ? '#f2c14e' : '#fff3b0') : seen ? '#8b5cc7' : '#2e2740');
-      if (seen && total) R.text(`${opened}/${total}`, ox + x, oy + y, { size: 4, align: 'center', color: opened === total ? '#9ff58a' : '#ffffff' });
-      if (SIDE_NODES[id]) R.text({ ruins: '星見丘上', belltower: '村中鐘樓', sewer: '村中水井', crypt: '村中鐵門', gorge: '森林中段', canopy: '森林東側', abyss: '礦坑東側', chapel: '沼澤東側', ridge: '雪原東側' }[id], ox + x, oy + y + 18, { size: 4.5, align: 'center', color: '#8a90b0' });
-      R.text(seen ? mapName(id) : '？', ox + x, oy + y + 11, { size: 5.5, align: 'center', color: here ? '#ffe08a' : '#f4f0e8' });
-      if (g.hunt && CORE.HUNTS.find(h => h.id === g.hunt).map === id) R.text('▼懸賞', ox + x, oy + y - 11, { size: 5, align: 'center', color: '#ff8d7c' });
-    }
     R.text('M／Esc 關閉', UW - 8, 208, { size: 6, align: 'right', color: '#b9c3d6' });
   }
 
