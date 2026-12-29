@@ -1072,6 +1072,24 @@
       } },
   };
   // 喵老闆：橘虎斑、缺一角的左耳、金邊小圓鏡
+  // 第四幕用：摘掉面具的小鈴和鐘婆
+  FOLK.child_bare = Object.assign({}, FOLK.child, { rows: [
+    '.................', '.................', '......kkkkk......', '....kkHHHHHkk....', '...kHHLLLHHHHk...', '..kHLLHHHHHHHHk..',
+    '..kHHHHHHHHHHHk..', '.kHHHSSHHSSHHSk..', 'kRHHSSSSSSSSSSk..', 'kRRHSSEwSSSEwSk..', 'kRRHSSEESSSEESk..', 'kHkHkPSSSSSSSPk..',
+    'kHHkkSSSSmmSSk...', '.kk..kSSSSSSSk...', '......kkkkkkk....',
+  ] });
+  FOLK.elder_bare = Object.assign({}, FOLK.elder, { rows: [
+    '......kkkk.......', '.....kSLLSk......', '....kSSSSSSkkGk..', '....kSSSSSSk.kk..', '...kkkSSSSkkk....', '..kSSLLSSSSSSk...',
+    '..kSLSSSSSSSSSk..', '..kSSSSMMSSMSSk..', '..kSSMMMMMMMMk...', '..kSSMkkMMMkkk...', '..kSSMMMMnMMMk...', '..kSkMPMMMMMPk...',
+    '..kSk.kMMmmmk....', '...kk..kkkkk.....',
+  ] });
+  // 沒穿蝕月鎧甲的艾德里安：金髮、短鬍、藍外套
+  FOLK.captain = { ax: 9, face: 'S', coat: ['#172552', '#29478a', '#4a7fd8'],
+    pal: { S: '#f2d0b0', H: '#c8963c', L: '#f2c87a', B: '#8a5a30', E: '#2a8a6a', w: '#ffffff', m: '#8a3a44' },
+    rows: [
+      '.................', '......kkkkkk.....', '....kkHLLLLHkk...', '...kHLLLLHHHHHk..', '..kHLLHHHHHHHHk..', '..kHHHSSHHSSHHk..',
+      '..kHHSSSSSSSSHk..', '..kHHSEwSSSEwSk..', '..kHHSSSSSSSSSk..', '..kHkBSSSSSSSBk..', '...kkBBBmmBBBk...', '.....kBBBBBBk....', '......kkkkkk.....',
+    ] };
   FOLK.cat = { ax: 8, face: 'O', coat: ['#4a1c08', '#c85a1c', '#ffa03a'],
     pal: { O: '#f0963a', o: '#b4601c', W: '#fff4e4', P: '#ff9a9a', E: '#1c3a30', G: '#f2c14e' },
     rows: [
@@ -3619,6 +3637,13 @@
       m.add('npc', 86, 20, { id: 'miner', when: 'q_miner' });
       return m;
     },
+
+    // 第四幕：月亮記得的月鐘村。地形一樣，少了門、怪和所有要做的事
+    dream() {
+      const m = MAPS.village();
+      m.ents = m.ents.filter(e => e.type === 'deco' && !e.when);
+      return m;
+    },
     hill() {
       const m = make(40, 30);
       m.name = '星見丘'; m.theme = 'village';
@@ -5178,13 +5203,17 @@
       ['witch', '約定又沒寫期限。'],
     ],
     boss4true: [
-      ['n', '六片月之碎片浮起，圍著跪下的騎士，拼成一輪完整的月。'],
-      ['adrian', '……諾亞？你的弓，拉得比我好了。'],
-      ['archer', '少廢話。回家。'],
-      ['adrian', '洛恩，我欠你一堂課。'],
-      ['knight', '欠很多堂。'],
-      ['rogue', '任務失敗——目標存活。……這次我很高興。'],
-      ['witch', '月亮圓了。誓約完成。'],
+      ['adrian', '……洛恩？你怎麼還站著。'],
+      ['knight', '老師。是你把我留下來的。'],
+      ['adrian', '那你聽好，順序不是你記得的那樣。你先走的。月亮是後來才碎的。'],
+      ['adrian', '它只收得下走了的人。我硬要它把一個人放在外面……它撐不住。'],
+      ['archer', '所以那些空掉的鎧甲、那些發瘋的東西……'],
+      ['adrian', '是我付不起的帳。跟他沒有關係。'],
+      ['knight', '有關係。碎片在我手上。'],
+      ['witch', '洛恩，不要放。月亮圓了，它就會把你收回去。'],
+      ['knight', '老師欠我很多堂課。這一堂，我先還。'],
+      ['n', '六片月之碎片浮起來，一片一片嵌回天上。'],
+      ['witch', '……明天早上的麵包，我還是會烤兩個人的份。'],
     ],
   };
 
@@ -5218,6 +5247,7 @@
     quay: ['第八章', '逆潮郵路', '越過彩窗裡的海，把三封退信送回去。'],
     wheatfield: ['第十章', '明天的第一爐', '趁天還沒亮，替老師留一份早餐。'],
     throne: ['終章', '誓約', '老師撐到現在了。去把他帶回來。'],
+    dream: ['第四幕', '沒有面具的村子', '今天沒有事。'],
   };
 
   // 撿到月之碎片時播的回憶：一張剪影插畫（memory-art.js）配幾句對話
@@ -5277,7 +5307,7 @@
     c_sewer: { title: '井壁刻字', where: '地下水道', lines: [['n', '「水裡照得出每一個人。」'], ['n', '「今天下來那個穿盔甲的，水裡沒有他。」']] },
     c_gorge: { title: '風化的石碑', where: '風鳴峽谷', lines: [['n', '「誓約不問你是否還活著。」'], ['n', '「只問你答應過什麼。」']] },
     c_swamp: { title: '藥方背面', where: '迷霧沼澤', lines: [['n', '葛蕾塔的藥方，背面寫著：'], ['n', '「薇拉拖他來的時候，身子已經涼了。我說藥沒用了。」'], ['n', '「那孩子說：那就別讓他知道。」']] },
-    c_ruins: { title: '那一夜的星圖', where: '浮空遺跡', lines: [['n', '月亮被咬掉的那一刻，古堡裡有十三點光熄滅。'], ['n', '騎士團只有十二個人。']] },
+    c_ruins: { title: '那一夜的星圖', where: '浮空遺跡', lines: [['n', '月亮被咬掉的那一刻，古堡裡有十三點光熄滅。'], ['n', '騎士團只有十二個人。'], ['n', '旁邊有人用指甲刻了一行：「有一點，比月亮的缺口早熄了一刻。」']] },
     c_snow: { title: '米雅的留言', where: '霜月雪原', lines: [['n', '「團長，那個見習生還在撐。」'], ['n', '「你別回頭。回頭，他會以為自己可以跟你走。」']] },
     c_castle: { title: '艾德里安的字', where: '空鎧古堡', lines: [['n', '「我把月亮吞下去，不是因為瘋了。」'], ['n', '「月光能把剛走的人留住。全部留不住，只夠留一個。」']] },
     c_grave: { title: '第十三個名字', where: '月鐘村西側（打敗沼魔女之後）', lines: [['n', '只有蝕視看得見的墓碑：「守月騎士團　殉月者」。'], ['n', '刻了十二個名字。最下面還有第十三個，刻得很新。'], ['n', '「洛恩」']] },
@@ -5354,7 +5384,7 @@
   const chapterOf = f => (!f.prologue_done ? '序章　月蝕之夜' : !f.c1_done ? '第一章　回來的人' : !f.boss1 ? '第二章　螢光低語'
     : !f.c3_done ? '第三章　沉默的礦脈' : !f.c4_done ? '第四章　師父的藥' : !f.c5_done ? '幕間　倒影村'
       : !f.boss3 ? '第五章　龍的約定' : !f.c6_done ? '第六章　空鎧之堡'
-      : needsLesson(f) ? '第七章　留堂' : needsPost(f) ? '第八章　逆潮郵路' : needsStage(f) ? '第九章　十三號的謝幕' : needsOven(f) ? '第十章　明天的第一爐' : !f.boss4 ? '終章　誓約' : '終章之後');
+      : needsLesson(f) ? '第七章　留堂' : needsPost(f) ? '第八章　逆潮郵路' : needsStage(f) ? '第九章　十三號的謝幕' : needsOven(f) ? '第十章　明天的第一爐' : !f.boss4 ? '終章　誓約' : f.moon_home && !f.a4_done ? '第四幕　沒有面具的村子' : '終章之後');
 
   // 夥伴心願：本人帶隊在目的地休息，再帶他回村點燈。
   const WISHES = {
@@ -5401,7 +5431,7 @@
     throne: [188, 134], castle: [236, 134], wyrmArena: [292, 134], snow: [346, 134], ridge: [346, 166],
   };
   // 一次性地圖和房間，在地圖上算在哪一格
-  const ATLAS_SAME = { treeHeart: 'forest', oldLift: 'caves', tiltBell: 'swamp', frostTower: 'snow', owlNest: 'canopy', loomHall: 'abyss', bellCrypt: 'chapel', peakAltar: 'ridge', collapse: 'caves', mirror: 'village', ruin: 'castle', night: 'castle', school: 'castle', lesson: 'castle', quay: 'castle', crossing: 'castle', beacon: 'castle', playhouse: 'castle', rigging: 'castle', curtain: 'castle', wheatfield: 'castle', starmill: 'castle', bakery: 'castle', shade: 'village', arena: 'village', course: 'village', drill: 'village', mine: 'caves' };
+  const ATLAS_SAME = { dream: 'village', treeHeart: 'forest', oldLift: 'caves', tiltBell: 'swamp', frostTower: 'snow', owlNest: 'canopy', loomHall: 'abyss', bellCrypt: 'chapel', peakAltar: 'ridge', collapse: 'caves', mirror: 'village', ruin: 'castle', night: 'castle', school: 'castle', lesson: 'castle', quay: 'castle', crossing: 'castle', beacon: 'castle', playhouse: 'castle', rigging: 'castle', curtain: 'castle', wheatfield: 'castle', starmill: 'castle', bakery: 'castle', shade: 'village', arena: 'village', course: 'village', drill: 'village', mine: 'caves' };
 
   root.STORY = { ATLAS, ATLAS_SAME, WISHES, PAIRS, ECHOES, VISITORS, needsLesson, needsPost, needsStage, needsOven, chapterOf, epilogue, SPEAKERS, TRIGGERS, OUTRO, CHAPTERS, LAST_LAMP, MEMORIES, CHILD, CLUES, RUMORS, BARKS, CAMP, TALK, SIDE, NPC_NAMES, objective, progress };
   if (typeof module !== 'undefined') module.exports = root.STORY;
@@ -5459,7 +5489,7 @@
     { id: 'p4', map: 'night', need: 'p3', retry: true, area: [56, 0, 72, 28], steps: [
       { moon: 0.55 }, { flash: '#e4472f' }, { sfx: 'secret' }, { shake: 14 },
       { tiles: [[68, 18, 3, 2, ' '], [68, 20, 3, 1, '^'], [76, 18, 4, 2, ' '], [76, 20, 4, 1, '^'], [88, 18, 3, 2, ' '], [88, 20, 3, 1, '^']] },
-      { say: [['n', '天上傳來像瓷器裂開的聲音。'], ['n', '整段城牆跟著震，石磚一塊一塊掉進黑裡。'], ['knight', '月亮……在掉下來。']] },
+      { say: [['n', '天上缺了一口。黑影順著缺口往下淌。'], ['n', '整段城牆跟著震，石磚一塊一塊掉進黑裡。'], ['knight', '月亮……缺了。']] },
       { goal: '越過崩塌的城牆', at: [108, 18], until: { x: 104 }, hint: '掉下去踩到尖刺會彈起來，按住方向脫身' },
     ] },
     { id: 'p5', map: 'night', need: 'p4', retry: true, area: [98, 0, 30, 28], steps: [
@@ -5479,7 +5509,9 @@
       { flash: '#ffffff' }, { shake: 16 }, { sfx: 'hurt' }, { down: true },
       { wait: 50 },
       { say: [['n', '劍比聲音快。'], ['n', '很冷。然後不冷了。'], ['adrian', '不行。不可以是你。'], ['adrian', '月亮，聽著——把他留下。其他的我全部給你。']] },
-      { moon: 1 }, { flash: '#f1e6c9' },
+      { card: ['月亮沒有回答。', '然後，它答應了。'], art: 'plea' },
+      { moon: 1 }, { flash: '#f1e6c9' }, { shake: 14 },
+      { card: ['……', '他身後，有很大的東西裂開了。'], art: 'shatter' },
       { card: ['……', '有人在叫你。很遠。'] },
       { down: false },
       { flag: 'prologue_done' },
@@ -5792,6 +5824,7 @@
       { sfx: 'hit' }, { wait: 26 }, { sfx: 'hit' }, { wait: 16 },
       { say: [
         ['n', '木劍落進槽裡。喀、喀、喀。'],
+        ['knight', '這三把從來沒有一天是自己回到架上的。要有人最後走，它們才會齊。'],
         ['n', '隔壁有人用劍柄敲了兩下地板。'],
         ['knight', '……再來一局。'],
         ['witch', '你怎麼知道他在說什麼？'],
@@ -5882,6 +5915,7 @@
           { t: '寫上「艾德里安，親收」。', address: 'name', reply: [
             ['knight', '明明練過這麼多遍，寫到這個字，手還是會抖。'],
             ['rogue', '里字下面多一橫。……沒關係，認得出來。'],
+            ['archer', '別改。哪天你寫對了，我反而認不出是你。'],
           ] },
           { t: '把粉筆交給諾亞，讓他寫。', address: 'brother', reply: [
             ['archer', '「給我大哥。」'],
@@ -5917,6 +5951,7 @@
       { say: [
         ['n', '架上掛著十二張臉。每一張的嘴都讓紅線縫住了。'],
         ['rogue', '七號打鼓，九號唱狐狸。九號一緊張就打嗝，我得在底下替他唱。'],
+        ['rogue', '唱得一個嗝都沒有的，不是他。會出錯的才是活人。'],
         ['witch', '妳還記得詞嗎？'],
         ['rogue', '「借我個名字呀，好過那道關。」……先幫我把線剪了。用上面那隻木狐狸。'],
       ] },
@@ -6016,6 +6051,7 @@
         ['?', [
           { t: '把烤得最脆的兩頭留給老師。', bread: 'heel', reply: [
             ['knight', '老師說，咬下去得聽得見聲音才算烤熟。'],
+            ['witch', '聽不見聲音的麵包，是畫出來的。'],
             ['rogue', '一路響到王座了。'],
           ] },
           { t: '掏出中間最軟的一塊。', bread: 'crumb', reply: [
@@ -6028,6 +6064,57 @@
       ] },
       { reward: { bond: 'witch' } },
       { warp: ['castle', 24, 13], lamp: 'hidden' },
+    ] },
+    // ======================= 第四幕：沒有面具的村子 =======================
+    { id: 'a4_in', map: 'dream', need: 'moon_home', steps: [
+      { card: ['第四幕　沒有面具的村子', '今天沒有事。'], art: 'perfect' },
+      { actor: 'adrian', as: 'captain', at: [41, 20], face: 1 },
+      { actor: 'child', as: 'child_bare', at: [33, 20], face: 1 },
+      { actor: 'elder', as: 'elder_bare', at: [52, 20], face: -1 },
+      { say: [
+        ['adrian', '起來啦。早餐快好了。'],
+        ['knight', '老師……你記得我？'],
+        ['adrian', '怎麼會忘。'],
+        ['child', '洛恩哥哥，今天什麼事都沒有喔。以後也沒有。'],
+        ['n', '沒有人戴面具。你的腳下，有一個完整的影子。'],
+        ['adrian', '先去把練劍的木劍收一收，就可以吃了。'],
+      ] },
+      { goal: '收木劍（走到屋前按 ↑）', at: [24, 20], until: { use: [24, 20] } },
+      { say: [['n', '三把木劍整整齊齊，掛在架上。'], ['knight', '……誰收的？我還沒走。']] },
+      { goal: '鐵匠鋪前有你的信（按 ↑）', at: [57, 20], until: { use: [57, 20] } },
+      { say: [['n', '信封上是你的筆跡：「艾德里安收」。'], ['n', '「里」字端端正正，一橫也沒有多。'], ['knight', '這個字，我從來沒寫對過。']] },
+      { goal: '小鈴要唱戲給你聽（藥鋪前按 ↑）', at: [69, 20], until: { use: [69, 20] } },
+      { say: [['child', '借我個名字呀，好過那道關——'], ['n', '一口氣唱到底。沒有打嗝，沒有走音。'], ['knight', '好得……不像有人在唱。']] },
+      { goal: '回攤子前吃早餐（按 ↑）', at: [36, 20], until: { use: [36, 20] } },
+      { say: [['adrian', '趁熱。'], ['n', '你咬了一大口。'], ['n', '……沒有聲音。'], ['knight', '老師，麵包沒有聲音。'], ['adrian', '……嗯。'], ['adrian', '這個我做不出來。月亮只記得它看過的，它沒聽過你吃東西。']] },
+      { card: ['叩、叩、叩。', '牆的那一頭，有人。'], art: 'knock' },
+      { say: [['n', '諾亞家的暗號：「我沒事，別跟來。」'], ['n', '回一聲的意思是：「你站著別動，我來找你。」']] },
+      { goal: '走到鐘樓台的鐘下，站定，敲回去（按 ↑）', at: [12, 10], until: { use: [12, 10] } },
+      { sfx: 'bell0' }, { shake: 10 }, { flash: '#f1e6c9' },
+      { actor: 'adrian', as: 'captain', at: [16, 10], face: -1 },
+      { say: [
+        ['adrian', '你可以留下。這裡不會有人再死一次。'],
+        ['adrian', '外面那個我，不會記得你。'],
+        ['knight', '那我去讓他再認識一次。'],
+        ['adrian', '……這句話，倒像我的學生。'],
+        ['n', '牆外傳來很多聲音。薇拉、諾亞、凜、鐘婆、小鈴。他們在摘面具。'],
+        ['elder', '看清楚啦，月亮。這些臉，你一次記不完。'],
+      ] },
+      { card: ['月亮只記得住一個人。', '人可以一起記得很多個。'], art: 'shadow' },
+      { flag: 'borrowed' },
+      { flag: 'a4_done' },
+      { warp: ['village', 44, 20], lamp: true },
+    ] },
+    { id: 'a4_home', map: 'village', need: 'a4_done', steps: [
+      { actor: 'witch', as: 'witch', at: [46, 20], face: -1 },
+      { actor: 'adrian', as: 'captain', at: [56, 20], face: -1 },
+      { say: [['witch', '……回來了。'], ['n', '腳下的影子形狀很怪：有一張弓、一截髮尾、一頂帽尖，還有一支小小的髮夾。']] },
+      { walk: 'adrian', to: 48, speed: 0.6 },
+      { say: [['n', '一個男人停在你面前。他穿著借來的舊衣服，看了你很久。'], ['adrian', '……我不認得你。'], ['adrian', '可是你為什麼在哭？']] },
+      { card: ['他把手上的麵包掰成兩半。', '「拿著。」'], art: 'bread' },
+      { card: ['咬下去，', '有聲音。'], art: 'bread:dawn' },
+      { card: ['月蝕誓約', '完'] },
+      { remove: 'adrian' }, { remove: 'witch' },
     ] },
   ];
 
@@ -7316,6 +7403,7 @@
   }
   function upgrade(g) {
     legacyFlags(g.flags, g.abilities);
+    if (g.flags.boss4 && g.stats.shards >= 6 && !g.flags.a4_done) g.flags.moon_home = true; // 舊的好結局也接得到第四幕
     const home = { map: 'village', x: 44, y: 20 };
     if (g.lamp.map === 'village') g.lamp = Object.assign({}, home);
     for (const k in g.lit) if (g.lit[k].map === 'village') delete g.lit[k];
@@ -7913,6 +8001,8 @@
     if (g.dialog) { stepDialog(g, press); return; }
     if (g.shop) { stepShop(g, press); return; }
     if (g.ride) { stepRide(g, input, press); return; }
+    if (g.flags.moon_home && !g.flags.a4_done && !g.noStory && !g.cine && !g.dialog && !g.scene && !g.transition && !g.dead && !g.trial && (g.mapId === 'throne' || g.mapId === 'village'))
+      g.transition = { t: 0, to: 'dream', x: 44, y: 20 };
     if (g.cine) {
       if (g.cine.lantern && g.cine.lantern.flash) g.cine.lantern.flash--;
       const r = stepCine(g, press, input);
@@ -8306,9 +8396,9 @@
         }
         next();
       } else if (s.card) {
-        if (!c.began) { c.began = true; c.card = { title: s.card[0], sub: s.card[1] }; emit(g, 'card'); }
+        if (!c.began) { c.began = true; c.card = { title: s.card[0], sub: s.card[1], art: s.art }; emit(g, 'card'); }
         c.t++; c.card.t = c.t;
-        if (c.t < 170 && !(c.t > 30 && (press.attack || press.jump))) return 'hold';
+        if (c.t < (s.art ? 600 : 170) && !(c.t > (s.art ? 50 : 30) && (press.attack || press.jump))) return 'hold';
         c.card = null; next(); return 'hold';
       } else if (s.walk) {
         const a = c.actors.find(a => a.id === s.walk), tx = s.to * TILE + TILE / 2;
@@ -10155,6 +10245,7 @@
       // 倒下後的對話；最後一戰依碎片數分兩種結局
       const last = e.flag === 'boss4';
       const truth = last && g.stats.shards >= 6;
+      if (truth && !g.noStory) g.flags.moon_home = true; // 名單跑完，在月亮記得的村子醒來
       if (!g.noStory) g.scene = { t: 150, lines: (truth ? ST.OUTRO.boss4true : ST.OUTRO[e.flag]).concat(last && g.flags.shadow_back ? ST.OUTRO.shadow : []), end: last ? (truth ? 'true' : 'normal') : null };
       else if (last) g.scene = { t: 150, lines: [['n', '']], end: 'normal' };
     }
@@ -18184,6 +18275,145 @@
 })(window);
 </script>
 <script>
+// 重要橋段的像素過場：畫在 192x108 的小畫布上再放大兩倍，全部用程式畫。
+(function (root) {
+  const W = 192, H = 108;
+  let cv = null, x = null;
+  const px = (a, b, w, h, c) => { x.fillStyle = c; x.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h)); };
+  const disc = (cx, cy, r, c) => { for (let j = -r; j <= r; j++) { const d = Math.round(Math.sqrt(r * r - j * j)); px(cx - d, cy + j, d * 2 + 1, 1, c); } };
+  const line = (a, b, c, d, col, w = 1) => { const n = Math.max(1, Math.ceil(Math.max(Math.abs(c - a), Math.abs(d - b)))); for (let i = 0; i <= n; i++) px(a + (c - a) * i / n - w / 2 + 0.5, b + (d - b) * i / n - w / 2 + 0.5, w, w, col); };
+  const rnd = i => { const s = Math.sin(i * 127.1) * 43758.5; return s - Math.floor(s); };
+  const sky = bands => bands.forEach((c, i) => px(0, i * H / bands.length, W, H / bands.length + 1, c));
+  const stars = (t, n, c = '#bca596') => { for (let i = 0; i < n; i++) if ((t + i * 37) % 130 > 14) px(rnd(i) * W, rnd(i + 99) * H * 0.6, 1, 1, c); };
+  const roofs = (base, c, lit, t) => {
+    for (let i = 0; i < 9; i++) {
+      const rx = i * 23 - 4, h = 10 + rnd(i + 3) * 12;
+      px(rx, base - h, 18, h + 30, c);
+      for (let k = 0; k < 10; k++) px(rx - 1 + k, base - h - k, 20 - k * 2, 1, c);
+      if (lit) px(rx + 7, base - h + 4, 3, 4, (t + i * 41) % 90 < 82 ? '#f2c14e' : '#c4822a');
+    }
+  };
+  // 站著或跪著的人影：hair 決定輪廓
+  const person = (cx, base, h, c, o = {}) => {
+    if (o.rim) person(cx + o.side, base - 1, h, o.rim, Object.assign({}, o, { rim: null, face: null })); // 邊緣光
+    const k = h / 30;
+    px(cx - 5 * k, base - 20 * k, 10 * k, 13 * k, c);
+    px(cx - 4 * k, base - 8 * k, 3 * k, 8 * k, c); px(cx + 1 * k, base - 8 * k, 3 * k, 8 * k, c);
+    disc(cx + (o.lean || 0), base - 25 * k, Math.round(5 * k), c);
+    if (o.face) { disc(cx, base - 24 * k, Math.round(3.6 * k), o.face); px(cx - 4 * k, base - 29 * k, 8 * k, 3 * k, c); px(cx - 2 * k, base - 24 * k, 1, 1, '#2e1a10'); px(cx + 2 * k, base - 24 * k, 1, 1, '#2e1a10'); }
+    if (o.cape) for (let i = 0; i < 16 * k; i++) px(cx - 6 * k - i * 0.25 * (o.cape), base - 19 * k + i, 4 * k, 1, c);
+  };
+  const bread = (cx, cy, s, gap) => {
+    for (const d of [-1, 1]) {
+      const bx = cx + d * gap;
+      for (let j = -s; j <= s; j++) { const w = Math.round(Math.sqrt(s * s - j * j) * 1.5); px(d < 0 ? bx - w : bx, cy + j * 0.8, w, 1, j < -s * 0.3 ? '#8a4f1c' : j < s * 0.4 ? '#c4822a' : '#8a4f1c'); }
+      for (let j = -s + 3; j <= s - 3; j++) px(d < 0 ? bx - 3 : bx, cy + j * 0.8, 3, 1, j % 3 ? '#fff3b0' : '#f1e6c9');
+    }
+  };
+
+  const ART = {
+    // 鐘樓下，掰開的麵包
+    bread(t, o) {
+      const day = o && o.dawn;
+      sky(day ? ['#2e2460', '#6d45ae', '#c4681a', '#f2c14e'] : ['#0b0914', '#140f24', '#1d1638', '#2a2050']);
+      stars(t, 40);
+      disc(150, 24, 12, '#f1e6c9'); if (!day) disc(155, 21, 10, '#140f24');
+      px(18, 6, 26, 66, '#0d0a18'); for (let k = 0; k < 14; k++) px(18 + k, 6 - k, 26 - k * 2, 1, '#0d0a18');
+      disc(31, 20, 5, '#c4822a'); px(27, 23, 9, 2, '#c4822a');
+      px(0, 66, W, 42, '#07050c');
+      const rim = day ? '#f2c14e' : '#6d45ae';
+      person(58, 72, 52, '#0b0914', { cape: 1, lean: 3, rim, side: 1 });
+      person(132, 72, 32, '#0b0914', { lean: -2, rim, side: -1 });
+      const gap = Math.min(9, Math.max(0, (t - 40) / 7)), by = 46 - Math.min(5, t / 24);
+      bread(96, by, 12, gap);
+      for (const d of [-1, 1]) { // 兩隻手各拿一半
+        const hx = 96 + d * (gap + 13);
+        line(hx + d * 20, by + 14, hx + d * 2, by + 5, '#0b0914', 6);
+        px(hx - 4, by + 3, 8, 4, '#f0c49a'); px(hx - 4, by + 7, 8, 1, '#b07a58');
+      }
+      for (let i = 0; i < 14; i++) if (gap > 2) { const k = (t * 0.6 + i * 9) % 26; px(96 + (rnd(i) - 0.5) * 22, by + 4 + k * 0.8, 1, 1, '#f1e6c9'); }
+    },
+    // 月亮碎成六片
+    shatter(t) {
+      sky(['#05030a', '#0b0914', '#140f24', '#1d1638']); stars(t, 60);
+      const open = Math.min(1, Math.max(0, (t - 30) / 120)), cx = 96, cy = 46, r = 30;
+      for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+        if (i * i + j * j > r * r) continue;
+        const a = Math.atan2(j, i) + Math.sin((i + j) / 6) * 0.25, k = Math.floor((a + Math.PI) / (Math.PI / 3)) % 6;
+        const mid = -Math.PI + (k + 0.5) * Math.PI / 3, far = open * (13 + rnd(k) * 10);
+        const shade = (i + 8) * (i + 8) + (j + 8) * (j + 8) < 500 ? '#ffffff' : i + j > 18 ? '#bca596' : '#f1e6c9';
+        px(cx + i + Math.cos(mid) * far, cy + j + Math.sin(mid) * far * 0.7, 1, 1, shade);
+      }
+      if (open > 0.05) for (let i = 0; i < 46; i++) { const k = (t * (0.5 + rnd(i)) + i * 13) % 70; px(cx + (rnd(i + 7) - 0.5) * 30 * open + Math.sin((t + i * 9) / 17) * 2, cy + k * open, 1, 3, i % 3 ? '#8e1e21' : '#e4472f'); }
+      roofs(104, '#07050c', false, t);
+    },
+    // 團長抱著倒下的學生，向月亮開口
+    plea(t) {
+      sky(['#0b0914', '#140f24', '#23183c', '#3a2048']); stars(t, 30);
+      disc(96, 34, 24, '#f1e6c9'); disc(108, 28, 17, '#23183c');
+      px(0, 86, W, 22, '#07050c'); for (let i = 0; i < 12; i++) px(i * 17 + 3, 80 + (i % 3) * 2, 9, 8, '#07050c');
+      person(84, 82, 40, '#05030a', { cape: 1.4, lean: -2, rim: '#8a68d8', side: 1 });
+      px(84, 64, 34, 8, '#05030a'); px(84, 63, 34, 1, '#8a68d8'); disc(120, 67, 5, '#05030a'); px(62, 80, 66, 4, '#05030a');
+      line(136, 82, 150, 48, '#9eabcb', 2); px(132, 74, 11, 2, '#c4822a');
+      for (let i = 0; i < 24; i++) { const k = (t * 0.35 + i * 17) % 60; px(96 + (rnd(i) - 0.5) * 60 * (1 - k / 70), 84 - k, 1, 1, i % 2 ? '#ffffff' : '#bfe8ff'); }
+    },
+    // 太完美的早晨
+    perfect(t) {
+      sky(['#4a7fd8', '#8fd0ff', '#d8f0ff', '#fff3b0']);
+      disc(146, 24, 14, '#ffffff');
+      roofs(78, '#c4822a', true, 0);
+      px(0, 78, W, 30, '#eaa93c'); px(0, 78, W, 2, '#fff3b0');
+      for (let i = 0; i < 6; i++) person(26 + i * 28, 82, 26, ['#7a4a18', '#8e3a4a', '#3a5a7a', '#4a6a3a', '#7a4a18', '#5a3a6a'][i], { face: '#ffdcbc' });
+      for (let i = 0; i < 18; i++) px((rnd(i) * W + t * 0.2) % W, 30 + rnd(i + 5) * 60 + Math.sin((t + i * 20) / 30) * 3, 1, 1, '#ffffff');
+    },
+    // 牆那一頭的三聲
+    knock(t) {
+      sky(['#140f24', '#1d1638', '#2a2050', '#1d1638']);
+      for (let r = 0; r < 14; r++) for (let c = 0; c < 9; c++) px(c * 24 - (r % 2) * 12, r * 8, 23, 7, (r * 7 + c) % 5 ? '#2e2650' : '#3a3064');
+      const beat = t % 180;
+      for (let n = 0; n < 3; n++) {
+        const k = beat - n * 28;
+        if (k < 0 || k > 60) continue;
+        const rr = 3 + k * 0.8;
+        for (let a = 0; a < 90; a++) px(128 + Math.cos(a / 90 * 6.283) * rr, 52 + Math.sin(a / 90 * 6.283) * rr, 1, 1, k < 30 ? '#fff3b0' : '#8a68d8');
+        if (k < 8) disc(128, 52, 4, '#ffffff');
+      }
+      px(0, 92, W, 16, '#07050c'); person(60, 94, 40, '#07050c', { cape: 1 });
+      px(70, 68, 10, 3, '#07050c');
+    },
+    // 借來的影子：弓、髮尾、帽尖、髮夾
+    shadow(t) {
+      sky(['#2e2460', '#6d45ae', '#f2905a', '#fff3b0']);
+      disc(150, 38, 14, '#fff3b0');
+      px(0, 38, W, 70, '#bca596'); px(0, 38, W, 2, '#f1e6c9');
+      person(96, 40, 28, '#171026', { cape: 0.8, rim: '#fff3b0', side: 1 });
+      const grow = Math.min(1, t / 140), s = '#3a2a5a', top = 40;
+      px(89, top, 14, Math.max(1, 18 * grow), s); disc(96, top + 22 * grow, Math.round(8 * grow), s);
+      if (grow > 0.35) for (let k = 0; k < 11; k++) px(96 - (11 - k) / 2 - 1, top + 28 * grow + k, 11 - k + 2, 1, s); // 薇拉的帽尖
+      if (grow > 0.5) { for (let k = 0; k < 34; k++) px(70 - Math.sin(k / 33 * Math.PI) * 14, 42 + k * 0.85, 3, 2, s); line(70, 42, 70, 70, s, 1); } // 諾亞的弓
+      if (grow > 0.65) for (let k = 0; k < 30; k++) px(108 + k, 52 + Math.sin(k / 6) * 5, 2, Math.max(1, 5 - k / 7), s); // 凜的髮尾
+      if (grow > 0.8) { px(78, 76, 9, 3, '#e4472f'); px(81, 73, 3, 9, '#e4472f'); } // 小鈴的髮夾
+      for (let i = 0; i < 30; i++) { const k = (t * 0.4 + i * 11) % 60; px(rnd(i) * W, 84 - k, 1, 1, '#ffffff'); }
+    },
+  };
+
+  // 畫到介面畫布上。W/H 固定，cx 是 UI 的 2D context
+  function draw(cx, id, t, uw, uh) {
+    if (!ART[id.split(':')[0]] || !root.document) return false;
+    if (!cv) { cv = root.document.createElement('canvas'); cv.width = W; cv.height = H; x = cv.getContext('2d'); }
+    const [name, variant] = id.split(':');
+    ART[name](t, { dawn: variant === 'dawn' });
+    const zoom = 1 + Math.min(0.06, t / 6000), was = cx.imageSmoothingEnabled;
+    cx.imageSmoothingEnabled = false;
+    cx.drawImage(cv, (uw - uw * zoom) / 2, (uh - uh * zoom) / 2, uw * zoom, uh * zoom);
+    cx.imageSmoothingEnabled = was;
+    return true;
+  }
+  root.CUTS = { draw, ART };
+  if (typeof module !== 'undefined') module.exports = root.CUTS;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
 // 把遊戲狀態畫出來：主角、怪物、物件、飛彈、光源。
 (function (root) {
   const { RENDER: R, CORE, FX, HERO, MON, ART, STORY, MOVEART } = root;
@@ -18333,7 +18563,14 @@
     let flip = p.face < 0;
     if (p.wall && anim === 'wall') flip = p.wall > 0; // 貼牆時背對牆
     // 洛恩沒有影子（直到他把它找回來）
-    if (p.onGround && !g.ride && (g.char !== 'knight' || g.flags.shadow_back)) ground(x, y, 14);
+    if (p.onGround && !g.ride && g.char === 'knight' && g.flags.borrowed) { // 大家分給他的影子：弓、髮尾、帽尖、髮夾
+      ground(x, y, 14);
+      b.fillStyle = '#110e1a';
+      for (let i = -5; i <= 5; i++) b.fillRect(Math.round(x - 13 - (25 - i * i) / 6), Math.round(y + 3 + i * 0.6), 2, 1);
+      for (let i = 0; i < 9; i++) b.fillRect(Math.round(x + 9 + i), Math.round(y + 2 + Math.sin(i / 2.5) * 2), 1, i < 6 ? 2 : 1);
+      for (let i = 0; i < 4; i++) b.fillRect(Math.round(x - 4 + i), Math.round(y + 3 + i), 8 - i * 2, 1);
+      b.fillStyle = '#e4472f'; b.fillRect(Math.round(x + 4), Math.round(y + 5), 3, 1); b.fillRect(Math.round(x + 5), Math.round(y + 4), 1, 3);
+    } else if (p.onGround && !g.ride && (g.char !== 'knight' || g.flags.shadow_back)) ground(x, y, 14);
     if (p.focus > 0) FX.glow(b, x, y - 13, 24, '#3ad0c0', 0.45 + Math.sin(tick / 4) * 0.2);
     if (p.inv > 0 && p.hurt === 0 && !p.dash && !p.spin && !p.blink && !p.arrive && !g.ult && Math.floor(tick / 3) % 2) return;
     // 鉤索的繩子
@@ -20149,6 +20386,7 @@
       root.LANDMARKS.draw(g, camX, camY);
       R.ink(theme, 'bg', g.sight);
       if (!g.sight) root.LANDMARKS.glow(b, g, camX, camY, tick);
+      if (!g.sight) { b.fillStyle = 'rgba(9,6,18,0.4)'; b.fillRect(0, 0, VW, VH); } // 背景退後，眼睛才知道看哪裡
       FX.draw(b, camX, camY, true);
       R.drawTiles(g, camX, camY, tick);
       if (g.ride) drawTrack(g, camX, camY, tick);
@@ -20580,7 +20818,7 @@
   let camX = 0, camY = 0, camLook = 0, banner = { text: '', t: 0 }, toast = { text: '', t: 0 }, meta = { deaths: 0, frames: 0 };
   let wasGround = true, fallSpeed = 0, confirmReset = false, confirmRound = false;
   let pickDiff = false, cutin = null, chapter = null, endKind = 'normal', endPage = 0, endPages = [], endT = 0;
-  let barks = [], goalT = 0, goalKey = '|', shoutAt = -900;
+  let goalShown = '', goalSince = 0, barks = [], goalT = 0, goalKey = '|', shoutAt = -900;
   const WHO_COLOR = { knight: '#ffd86a', witch: '#ff9ac8', archer: '#9ff58a', rogue: '#c9a7f0' };
   for (const id of ROSTER.GUEST_IDS) WHO_COLOR[id] = ROSTER.GUESTS[id].color;
   const hero = () => CORE.heroId(g);
@@ -21610,11 +21848,13 @@
   function goalHud() {
     const t = STORY.goal(g);
     if (!t) return;
+    if (goalShown !== t.text) { goalShown = t.text; goalSince = tick; }
+    const calm = tick - goalSince > 540 && goalT <= 0; // 看過九秒就退到一邊
     const lines = R.wrap(t.text, 150, 6.8), w = Math.min(160, Math.max(...lines.map(l => l.length)) * 6.8 + 18), x = UW - w - 4;
     let top = 17;
-    goalSee += ((hidden(x, top, w, lines.length * 9 + 24) ? 0.3 : 1) - goalSee) * 0.18;
+    goalSee += ((hidden(x, top, w, lines.length * 9 + 24) ? 0.3 : calm ? 0.45 : 1) - goalSee) * 0.08;
     R.ctx.globalAlpha = goalSee;
-    if (g.flags.c1_done) { // 章節一直掛著，才不會忘了自己跑到哪
+    if (g.flags.c1_done && !calm) { // 章節一直掛著，才不會忘了自己跑到哪
       const side = STORY.CHAPTERS[g.mapId] && STORY.CHAPTERS[g.mapId][0] === '閒章';
       const main = `${side ? '你在支線區域｜' : ''}主線 ${STORY.chapterOf(g.flags).replace('　', '・')}`, mw = main.length * 5.6 + 8;
       R.rect(UW - 4 - mw, top, mw, 9, 'rgba(17,14,26,0.66)');
@@ -21625,7 +21865,7 @@
     R.rect(x, top, 1.5, lines.length * 9 + 6, goalT > 0 && tick % 16 < 8 ? '#ffffff' : '#f2c14e');
     lines.forEach((l, i) => R.text(l, x + 7, top + 7.5 + i * 9, { size: 6.8, color: '#fff3b0' }));
     let y = top + lines.length * 9 + 14;
-    if (t.hint) for (const l of R.wrap(t.hint, 150, 5.8)) {
+    if (t.hint && !calm) for (const l of R.wrap(t.hint, 150, 5.8)) {
       const w = l.length * 5.9 + 6;
       R.rect(UW - 4 - w, y - 4.5, w, 8, 'rgba(17,14,26,0.84)');
       R.text(l, UW - 7, y, { size: 5.8, align: 'right', color: '#f1e6c9' }); y += 8;
@@ -21732,6 +21972,7 @@
       R.text(r.end ? '紅線已解' : '← → 移動　↑ ↓ 收放懸線　靠近紅結按住 J 剪線', UW / 2, UH - 10, { size: 8, align: 'center', color: '#fff3cd' });
       return;
     }
+    if (g.dialog && !g.shop) return; // 說話的時候畫面只留人和字
     if (g.ride) { rideHud(); return; }
     // 左上角做小；角色或敵人走到後面時整塊變半透明，不擋畫面
     hudSee += ((hidden(0, 0, 150, 50) ? 0.26 : 1) - hudSee) * 0.18;
@@ -22225,7 +22466,17 @@
     if (toast.t > 0) R.text(toast.text, UW / 2, g.dialog ? (g.dialog.high ? 150 : 80) : chapter ? 142 : 108, { size: 9, bold: true, align: 'center', color: '#ffe08a' });
     if (cutin) cutinBanner();
     const card = g.cine && g.cine.card;
-    if (card) {
+    if (card && card.art) { // 插圖過場：滿版像素畫，下方兩行字
+      R.rect(0, 0, UW, UH, '#05030a');
+      CUTS.draw(R.ctx, card.art, card.t, UW, UH);
+      R.rect(0, UH - 46, UW, 46, 'rgba(5,3,10,0.82)'); R.rect(0, 0, UW, 14, '#05030a');
+      R.ctx.globalAlpha = Math.min(1, card.t / 40);
+      R.text(card.title, UW / 2, UH - 30, { size: 10, bold: true, align: 'center', color: '#f1e6c9', stroke: false });
+      R.ctx.globalAlpha = Math.max(0, Math.min(1, (card.t - 50) / 40));
+      R.text(card.sub, UW / 2, UH - 15, { size: 9, align: 'center', color: '#d9ccff', stroke: false });
+      R.ctx.globalAlpha = 1;
+      if (card.t > 60) R.text('J 繼續', UW - 8, UH - 7, { size: 6, align: 'right', color: '#776a86' });
+    } else if (card) {
       R.rect(0, 0, UW, UH, '#05030a');
       R.ctx.globalAlpha = Math.max(0, Math.min(1, card.t / 30, (170 - card.t) / 20 + 0.05));
       cardMoon(UW / 2, UH / 2 - 52);
