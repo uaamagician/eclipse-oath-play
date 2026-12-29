@@ -4147,7 +4147,7 @@
     m.pit(49, 17, 4, '~');
     m.box(58, 2, 9, 9).box(66, 11, 1, 6, 'D');
     m.add('switch', 56, 17, { id: 'sw_chapel', gates: [[66, 11, 1, 6]], timed: 220 });
-    m.add('sign', 54, 17, { text: ['打拉桿開閘門，趁它關上前衝過去。'] });
+    m.add('sign', 54, 17, { text: ['面向右邊那根拉桿按 J，閘門會開一下子。', '趁它關上前衝過去。'] });
     m.box(75, 2, 18, 9);
     m.add('seal', 83, 17, { id: 'seal_chapel', zone: [78, 12, 12, 5], gates: [[75, 11, 1, 6], [92, 11, 1, 6]],
       waves: [[['frog', 79, 17], ['frog', 88, 17]], [['shroom', 80, 17], ['wisp', 84, 12], ['shroom', 87, 17]], [['husk', 80, 17], ['lancer', 87, 17], ['wisp', 83, 12]]] });
@@ -19609,12 +19609,20 @@
           rect(x - 11, y - 15, 2, 10, '#e4472f'); rect(x - 13, y - 7, 3, 3, '#7a1c24');
         }
       } else if (o.type === 'switch') {
-        rect(x - 5, y - 5, 11, 5, '#140f20'); rect(x - 4, y - 4, 9, 4, '#5d5268');
-        const tipX = x + (o.on ? 6 : -6), col = o.on ? '#9ff58a' : '#ffd040';
-        for (let i = 0; i <= 8; i++) rect(x + (tipX - x) * i / 8 - 1, y - 4 - i, 3, 1, '#c8d0f0');
-        rect(tipX - 2, y - 15, 5, 5, '#140f20'); rect(tipX - 1, y - 14, 3, 3, col);
-        FX.glow(b, tipX, y - 13, 10, o.on ? '#2a8a40' : '#a07010', 0.8);
-        if (o.timed && o.cool) rect(x - 8, y - 21, Math.round(16 * o.cool / o.timed), 2, '#ff8d7c');
+        // 拉桿：石座＋長桿＋大圓頭，要比場景裡的擺飾顯眼
+        rect(x - 9, y - 7, 19, 7, '#140f20'); rect(x - 8, y - 6, 17, 6, '#5d5268'); rect(x - 8, y - 6, 17, 1, '#c8d0f0');
+        const tipX = x + (o.on ? 9 : -9), col = o.on ? '#9ff58a' : '#e4472f';
+        for (let i = 0; i <= 14; i++) { const px = x + (tipX - x) * i / 14; rect(px - 2, y - 6 - i, 5, 1, '#140f20'); rect(px - 1, y - 6 - i, 3, 1, '#eaa93c'); }
+        rect(tipX - 4, y - 27, 9, 9, '#140f20'); rect(tipX - 3, y - 26, 7, 7, col); rect(tipX - 2, y - 25, 2, 2, '#ffffff');
+        FX.glow(b, tipX, y - 23, 16, o.on ? '#2a8a40' : '#a07010', 0.9);
+        if (o.timed && o.cool) { rect(x - 13, y - 35, 26, 5, '#140f20'); rect(x - 12, y - 34, Math.round(24 * o.cool / o.timed), 3, '#ff8d7c'); }
+        const p = g.player;
+        if (!o.on && !o.arrowOnly && Math.abs(p.x + p.w / 2 - o.x) < 56 && Math.abs(p.y + p.h - o.y) < 32) {
+          // 走近時浮出「J」鍵帽
+          const ky = y - 46 + (Math.floor(tick / 16) % 2);
+          rect(x - 7, ky - 1, 15, 15, '#140f20'); rect(x - 6, ky, 13, 13, '#ffe08a');
+          rect(x - 2, ky + 2, 6, 2, '#140f20'); rect(x + 1, ky + 2, 2, 8, '#140f20'); rect(x - 3, ky + 9, 6, 2, '#140f20'); rect(x - 3, ky + 7, 2, 3, '#140f20');
+        }
       }
     }
     for (const s of g.saws) {
