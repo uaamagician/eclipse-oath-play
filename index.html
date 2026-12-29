@@ -5212,6 +5212,13 @@
       ['knight', '有關係。碎片在我手上。'],
       ['witch', '洛恩，不要放。月亮圓了，它就會把你收回去。'],
       ['knight', '老師欠我很多堂課。這一堂，我先還。'],
+      ['archer', '我才剛把大哥搶回來，你就要走？'],
+      ['knight', '他記性不好。你替我看著他。'],
+      ['rogue', '我接過最後一道命令，是清掉你。現在我下一道給你：回來。'],
+      ['knight', '影部的命令，我又不用聽。'],
+      ['rogue', '……那就當我拜託你。'],
+      ['child', '（很遠，從村子的方向）洛恩哥哥！我學會寫你的名字了！'],
+      ['knight', '……寫給燈看。我看得到。'],
       ['n', '六片月之碎片浮起來，一片一片嵌回天上。'],
       ['witch', '……明天早上的麵包，我還是會烤兩個人的份。'],
     ],
@@ -5454,6 +5461,47 @@
 //   { shake }, { flash }, { sfx }, { wait }, { tiles: [[x, y, w, h, 字]] }, spawn 加 soft: true 是好打版
 //   { flag }, { join }, { down }（主角倒地）, { moon }（月亮被蝕的程度）, { warp: [圖, x, y], lamp }
 (function (root) {
+  // 第一次走進那一章的地圖時放一張前情提要
+  const RECAP = {
+    forest: ['road', '第二章　螢光低語', ['月亮裂開那晚，老師吞下黑影，一個人往古堡走了。', '你在村裡醒來。身上沒有傷，腳下沒有影子。', '鐘婆說，他在森林裡留了東西。']],
+    caves: ['road', '第三章　沉默的礦脈', ['苔王吐出團長的徽章。他經過這裡，而且把它丟下了。', '凜和諾亞跟著你：一個奉命殺他，一個要帶他回家。', '足跡往礦坑裡去。']],
+    swamp: ['shatter', '第四章　師父的藥', ['有人想把你們埋在礦坑裡。', '凜回頭拉了你一把，自己也說不出為什麼。', '薇拉的師父葛蕾塔，知道去古堡的路。']],
+    mirror: ['plea', '幕間　倒影村', ['你知道了：那一晚，你沒有活下來。', '是老師求月亮，把你留住的。', '現在你一個人，站在左右相反的村子裡。']],
+    snow: ['road', '第五章　龍的約定', ['「清掉沒有影子的空鎧。」凜說，你不是空的。', '老師撐得越久，忘掉的就越多。', '霜龍受他託付，守著往古堡的路。']],
+    castle: ['road', '第六章　空鎧之堡', ['龍說，聽見鐘聲那天，他從王座上站起來了。', '他還記得一些事。', '古堡裡，你的弟兄們還照著舊班表巡哨。']],
+    school: ['road', '第七章　留堂', ['米雅交了班，村裡的燈接了回來。', '離王座只剩一道門。', '門後面先是練劍堂，老師教你握劍的地方。']],
+    quay: ['road', '第八章　逆潮郵路', ['最後離開的人，要把木劍收齊。', '以前是老師天天等你。這次換你等他。', '彩窗裡，有三封寄不到的信。']],
+    playhouse: ['road', '第九章　十三號的謝幕', ['寫錯的那一橫，讓人認出是誰寄的信。', '凜的十二個同伴，現在只剩紙人。', '帷幕後面，還有人等著上場。']],
+    wheatfield: ['bread', '第十章　明天的第一爐', ['名字喊得出來，人就還沒走遠。', '天快亮了，老師還沒吃早餐。', '薇拉說：先烤麵包。']],
+    throne: ['shatter', '終章　誓約', ['六片碎片、三把木劍、一封信、一塊麵包。', '老師欠你很多堂課。', '去叫他起床。']],
+  };
+  // 艾德里安一路丟下的紙條。越靠近王座，他忘得越多
+  const NOTES = [
+    { need: f => f.boss1, head: '撿到一張紙。是老師的字。', lines: ['「第三天。米雅講話的時候，我想不起她的生日。」', '「沒關係，我本來就常忘。」', '「怕的是明天。所以先寫下來。」'] },
+    { need: f => f.c3_done, head: '第二張紙，壓在石頭下面。', lines: ['「第九天。忘了自己喜歡吃什麼。」', '「還記得：諾亞愛吃糖葫蘆。手抖的時候，叫他看月亮。」', '「這兩條不能丟。抄在最上面。」'] },
+    { need: f => f.boss2, head: '第三張紙，沾著藥味。', lines: ['「第十七天。有個很吵的學生，名字就在嘴邊。」', '「他吃麵包，是先吃邊，還是先吃中間？想不起來。」', '「那就掰一半給他，讓他自己挑。」'] },
+    { need: f => f.boss3, head: '第四張紙，被霜凍硬了。', lines: ['「第二十六天。諾亞是誰。」', '「紙上寫著，他愛吃糖葫蘆。」', '「我把這行描了很多遍。紙快破了。」'] },
+    { need: f => f.c6_done, head: '第五張紙，釘在營房門上。', lines: ['「忘了今天是第幾天。」', '「看到這張紙的人：我大概認不出你了。」', '「請不要因為這樣，就不叫我。」'] },
+    { need: (f, map) => map === 'throne' && !f.boss4, head: '王座前最後一張紙。字很大。', lines: ['「我想寫自己的名字。怎麼寫都不像。」', '「只記得有個人，總把『里』字多寫一橫。」', '「那就照他的寫。」'], after: [['n', '紙上的「艾德里安」，多了一橫。'], ['knight', '……你每次都把那一橫圈起來，叫我重寫。'], ['witch', '洛恩。'], ['knight', '我沒事。走吧，去叫他。']] },
+  ];
+  // 換地圖時看有沒有該播的：前情提要在前，紙條在後，一次各一張
+  function interlude(flags, map) {
+    const steps = [], marks = [];
+    const r = RECAP[map];
+    if (r && !flags['recap_' + map] && r[1] === STORY.chapterOf(flags)) { // 走回舊地圖不重播過期的提要
+      steps.push({ card: [r[1], ''], lines: r[2], art: r[0] });
+      marks.push('recap_' + map);
+    }
+    const n = NOTES.findIndex((n, i) => !flags['note_' + i] && n.need(flags, map));
+    if (n >= 0 && map !== 'dream') {
+      steps.push({ card: [NOTES[n].head, ''], lines: NOTES[n].lines, art: 'note' });
+      if (NOTES[n].after) steps.push({ say: NOTES[n].after });
+      marks.push('note_' + n);
+    }
+    if (!steps.length) return null;
+    return { id: marks[0], steps: steps.concat(marks.slice(1).map(flag => ({ flag }))) };
+  }
+
   const SCENES = [
     // ======================= 序章：月蝕之夜 =======================
     { id: 'p1', map: 'night', steps: [
@@ -5528,7 +5576,9 @@
         ['witch', '是你自己走回來的。穿著鎧甲，一步一步，走到月燈下面才倒。'],
         ['witch', '睡了三天。身上一道傷口都沒有。'],
         ['knight', '……我記得有一把劍。'],
-        ['witch', '做惡夢了吧。起來，鐘婆在鐘樓台等你。我陪你去。'],
+        ['witch', '做惡夢了吧。……灶上有麵包。'],
+        ['knight', '兩個？'],
+        ['witch', '多烤的。吃完起來，鐘婆在鐘樓台等你。我陪你去。'],
       ] },
       { remove: 'witch' },
       { join: 'witch' },
@@ -6113,6 +6163,8 @@
       { say: [['n', '一個男人停在你面前。他穿著借來的舊衣服，看了你很久。'], ['adrian', '……我不認得你。'], ['adrian', '可是你為什麼在哭？']] },
       { card: ['他把手上的麵包掰成兩半。', '「拿著。」'], art: 'bread' },
       { card: ['咬下去，', '有聲音。'], art: 'bread:dawn' },
+      { say: [['n', '他撿起一根樹枝，慢慢在地上寫自己的名字。'], ['adrian', '我只記得怎麼寫這個了。不知道為什麼，總覺得少了哪一橫都不對。']] },
+      { card: ['艾德里安', '「里」字，多了一橫。'], art: 'note:name' },
       { card: ['月蝕誓約', '完'] },
       { remove: 'adrian' }, { remove: 'witch' },
     ] },
@@ -6191,7 +6243,7 @@
   }
 
   const STORY = typeof require !== 'undefined' && typeof module !== 'undefined' ? require('./story.js') : root.STORY;
-  Object.assign(STORY, { SCENES, goal, route, RELICS });
+  Object.assign(STORY, { SCENES, goal, route, RELICS, interlude, NOTES, RECAP });
   Object.assign(STORY.SPEAKERS, { rival: ['？？？', 'knight'], husk: ['空鎧', null] });
   if (typeof module !== 'undefined') module.exports = STORY;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -7387,6 +7439,7 @@
     g.player = newPlayer();
     restParty(g);
     loadMap(g, g.lamp.map, g.lamp.x, g.lamp.y);
+    g.pending = null; // 讀檔當下不播過場，走到下一張圖再說
     return g;
   }
 
@@ -7452,6 +7505,7 @@
 
   function loadMap(g, id, tx, ty) {
     const m = W.ROOMS[id](g.flags);
+    g.pending = !g.noStory && ST.interlude ? ST.interlude(g.flags, id) : null;
     g.sight = false; g.sightE = 100;
     if (g.trial && !TRIAL_MAPS.includes(id)) {
       const tr = g.trial;
@@ -8014,7 +8068,7 @@
         return;
       }
       if (r === 'use') press.up = false;
-    } else if (checkStory(g) || startScene(g)) return;
+    } else if (startInterlude(g) || !(g.pending && !g.player.onGround) && (checkStory(g) || startScene(g))) return; // 提要要在這張圖的劇情之前
 
     // 大招演出：前段世界靜止
     if (g.ult) {
@@ -8103,6 +8157,15 @@
 
   // ---------- 演出腳本 ----------
   const inArea = (p, [x, y, w, h]) => hit(p, { x: x * TILE, y: y * TILE, w: w * TILE, h: h * TILE });
+  // 章首提要和紙條：站穩、身邊沒有敵人才放
+  function startInterlude(g) {
+    const s = g.pending;
+    if (!s || g.noStory || g.trial || g.versus || g.cine || g.dialog || g.scene || g.transition || !g.player.onGround) return false;
+    if (g.enemies.some(e => !e.dead && Math.abs(e.x - g.player.x) < 110 && Math.abs(e.y - g.player.y) < 60)) return false;
+    g.pending = null;
+    g.cine = { id: s.id, steps: s.steps, i: 0, t: 0, began: false, actors: [], cam: null, card: null };
+    return true;
+  }
   function startScene(g) {
     if (g.noStory || g.trial || g.cine || !g.player.onGround) return false;
     const s = (ST.SCENES || []).find(s => s.map === g.mapId && !g.flags[s.done || s.id] && (!s.need || g.flags[s.need]) && (!s.when || s.when(g)) && (!s.area || inArea(g.player, s.area)));
@@ -8396,9 +8459,9 @@
         }
         next();
       } else if (s.card) {
-        if (!c.began) { c.began = true; c.card = { title: s.card[0], sub: s.card[1], art: s.art }; emit(g, 'card'); }
+        if (!c.began) { c.began = true; c.card = { title: s.card[0], sub: s.card[1], art: s.art, lines: s.lines }; emit(g, 'card'); }
         c.t++; c.card.t = c.t;
-        if (c.t < (s.art ? 600 : 170) && !(c.t > (s.art ? 50 : 30) && (press.attack || press.jump))) return 'hold';
+        if (c.t < (s.art ? 900 : 170) && !(c.t > (s.art ? 50 : 30) && (press.attack || press.jump))) return 'hold';
         c.card = null; next(); return 'hold';
       } else if (s.walk) {
         const a = c.actors.find(a => a.id === s.walk), tx = s.to * TILE + TILE / 2;
@@ -18357,6 +18420,31 @@
       line(136, 82, 150, 48, '#9eabcb', 2); px(132, 74, 11, 2, '#c4822a');
       for (let i = 0; i < 24; i++) { const k = (t * 0.35 + i * 17) % 60; px(96 + (rnd(i) - 0.5) * 60 * (1 - k / 70), 84 - k, 1, 1, i % 2 ? '#ffffff' : '#bfe8ff'); }
     },
+    // 一個人往古堡走，天上缺著
+    road(t) {
+      sky(['#140f28', '#2a2050', '#5a3a70', '#a8506a']); stars(t, 50);
+      disc(140, 22, 14, '#f1e6c9'); disc(147, 18, 11, '#140f24');
+      for (let i = 0; i < 6; i++) { const a = i * 1.05 + t / 160; px(140 + Math.cos(a) * 24, 22 + Math.sin(a) * 12, 3, 3, '#fff3b0'); }
+      for (const [bx, h] of [[118, 26], [128, 38], [140, 30], [152, 42], [163, 24]]) { px(bx, 62 - h, 9, h + 6, '#0d0a18'); for (let k = 0; k < 5; k++) px(bx + k, 62 - h - k, 9 - k * 2, 1, '#0d0a18'); px(bx + 3, 66 - h, 2, 3, '#ffb04a'); }
+      for (let i = 0; i < W; i++) px(i, 66 + Math.sin(i / 23) * 4, 1, 45, '#07050c');
+      for (let i = 0; i < 14; i++) px(20 + i * 8, 68 - i * 0.4 + Math.sin((20 + i * 8) / 23) * 4, 2, 1, '#6a5a8a');
+      person(34 + Math.min(20, t / 14), 68, 22, '#05030a', { cape: 1, rim: '#8a68d8', side: 1 });
+    },
+    // 燭光下的一張紙；越寫字越歪
+    note(t, o) {
+      sky(['#0b0914', '#140f20', '#1d1520', '#241a1c']);
+      for (let r = 22; r > 0; r -= 4) disc(38, 34, r + Math.round(Math.sin(t / 7)), r > 14 ? '#2a1c1c' : r > 6 ? '#4a2c18' : '#8a5a20');
+      px(36, 36, 5, 26, '#f1e6c9'); px(37, 30 - (t % 20 < 10 ? 1 : 0), 3, 6, '#ffd060'); px(38, 32, 1, 3, '#ffffff');
+      px(62, 14, 92, 50, '#e8d8b0'); px(62, 14, 92, 2, '#fff3d0'); px(150, 14, 4, 50, '#bca57a');
+      if (o.name) { // 四個歪歪的字，里字多出一橫
+        for (let c = 0; c < 4; c++) for (let k = 0; k < 6; k++) if (t > 30 + c * 25 + k * 3) px(70 + c * 21 + (k % 2) * 2, 26 + k * 5 + Math.sin(c + k) * 1.5, 10 + (k * c) % 4, 1, '#3a2418');
+        if (t > 150) px(111, 58, 15, 2, '#c8283a');
+      } else for (let r = 0; r < 6; r++) {
+        const n = Math.max(0, Math.min(76, (t - 20 - r * 28) * 2));
+        for (let i = 0; i < n; i += 4) if (rnd(r * 90 + i) > 0.18) px(68 + i, 22 + r * 7 + Math.sin(i / 5 + r) * r * 0.35, 3, 1 + (rnd(i + r) > 0.7 ? 1 : 0), '#3a2418');
+      }
+      px(0, 64, W, 44, '#140c0c'); px(0, 64, W, 2, '#3a2418');
+    },
     // 太完美的早晨
     perfect(t) {
       sky(['#4a7fd8', '#8fd0ff', '#d8f0ff', '#fff3b0']);
@@ -18402,7 +18490,7 @@
     if (!ART[id.split(':')[0]] || !root.document) return false;
     if (!cv) { cv = root.document.createElement('canvas'); cv.width = W; cv.height = H; x = cv.getContext('2d'); }
     const [name, variant] = id.split(':');
-    ART[name](t, { dawn: variant === 'dawn' });
+    ART[name](t, { dawn: variant === 'dawn', name: variant === 'name' });
     const zoom = 1 + Math.min(0.06, t / 6000), was = cx.imageSmoothingEnabled;
     cx.imageSmoothingEnabled = false;
     cx.drawImage(cv, (uw - uw * zoom) / 2, (uh - uh * zoom) / 2, uw * zoom, uh * zoom);
@@ -21668,7 +21756,7 @@
     tip = { id: found[0], text: found[1], done: found[3], t: 0 };
   }
   function tipCard() {
-    if (!tip || intro || g.cine && (g.cine.sail || g.cine.board || g.cine.oven || g.cine.baked) || g.dialog || g.shop || g.menu || g.dead || mode !== 'play') return; // 別蓋在商店、清單、名牌和倒下畫面上
+    if (!tip || intro || g.cine && (g.cine.card || g.cine.sail || g.cine.board || g.cine.oven || g.cine.baked) || g.dialog || g.shop || g.menu || g.dead || mode !== 'play') return; // 別蓋在商店、清單、名牌和倒下畫面上
     // 放在腳下的地面上，不擋住角色和敵人；底下被王的血條或對白佔住時才往上讓
     const w = Math.min(320, tip.text.length * 7 + 34), x = (UW - w) / 2, y = boss0() ? 56 : barks.length ? UH - 40 : UH - 22;
     R.ctx.globalAlpha = Math.max(0, Math.min(1, tip.t / 14, (420 - tip.t) / 24));
@@ -22469,11 +22557,14 @@
     if (card && card.art) { // 插圖過場：滿版像素畫，下方兩行字
       R.rect(0, 0, UW, UH, '#05030a');
       CUTS.draw(R.ctx, card.art, card.t, UW, UH);
-      R.rect(0, UH - 46, UW, 46, 'rgba(5,3,10,0.82)'); R.rect(0, 0, UW, 14, '#05030a');
+      const lines = card.lines || [card.sub], h = 34 + lines.length * 12;
+      R.rect(0, UH - h, UW, h, 'rgba(5,3,10,0.86)'); R.rect(0, 0, UW, 14, '#05030a');
       R.ctx.globalAlpha = Math.min(1, card.t / 40);
-      R.text(card.title, UW / 2, UH - 30, { size: 10, bold: true, align: 'center', color: '#f1e6c9', stroke: false });
-      R.ctx.globalAlpha = Math.max(0, Math.min(1, (card.t - 50) / 40));
-      R.text(card.sub, UW / 2, UH - 15, { size: 9, align: 'center', color: '#d9ccff', stroke: false });
+      R.text(card.title, UW / 2, UH - h + 14, { size: 10, bold: true, align: 'center', color: '#f1e6c9', stroke: false });
+      lines.forEach((l, i) => { // 一行一行浮出來
+        R.ctx.globalAlpha = Math.max(0, Math.min(1, (card.t - 45 - i * 55) / 40));
+        R.text(l, UW / 2, UH - h + 29 + i * 12, { size: 8, align: 'center', color: '#d9ccff', stroke: false });
+      });
       R.ctx.globalAlpha = 1;
       if (card.t > 60) R.text('J 繼續', UW - 8, UH - 7, { size: 6, align: 'right', color: '#776a86' });
     } else if (card) {
