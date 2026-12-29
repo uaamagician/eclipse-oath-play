@@ -4147,7 +4147,7 @@
     m.pit(49, 17, 4, '~');
     m.box(58, 2, 9, 9).box(66, 11, 1, 6, 'D');
     m.add('switch', 56, 17, { id: 'sw_chapel', gates: [[66, 11, 1, 6]], timed: 220 });
-    m.add('sign', 54, 17, { text: ['面向右邊那根拉桿按 J，閘門會開一下子。', '趁它關上前衝過去。'] });
+    m.add('sign', 54, 17, { text: ['站到右邊拉桿旁按 ↑，閘門會開一下子。', '趁它關上前衝過去。'] });
     m.box(75, 2, 18, 9);
     m.add('seal', 83, 17, { id: 'seal_chapel', zone: [78, 12, 12, 5], gates: [[75, 11, 1, 6], [92, 11, 1, 6]],
       waves: [[['frog', 79, 17], ['frog', 88, 17]], [['shroom', 80, 17], ['wisp', 84, 12], ['shroom', 87, 17]], [['husk', 80, 17], ['lancer', 87, 17], ['wisp', 83, 12]]] });
@@ -5345,10 +5345,12 @@
 
   // 標題畫面的存檔摘要：現在走到哪一章
   // 舊存檔已和團長交過手，就保留通往王座的捷徑。
-  const needsLesson = f => f.c6_done && !f.c7_done && !f.i_boss4 && !f.boss4;
-  const needsOven = f => f.c9_done && !f.c10_done && !f.i_boss4 && !f.boss4;
-  const needsStage = f => f.c8_done && !f.c9_done && !f.i_boss4 && !f.boss4;
-  const needsPost = f => f.c7_done && !f.c8_done && !f.i_boss4 && !f.boss4;
+  // 王戰開打到打贏之前不插隊；打贏之後，沒走過的章節照樣可以補
+  const open = f => !f.i_boss4 || f.boss4;
+  const needsLesson = f => f.c6_done && !f.c7_done && open(f);
+  const needsOven = f => f.c9_done && !f.c10_done && open(f);
+  const needsStage = f => f.c8_done && !f.c9_done && open(f);
+  const needsPost = f => f.c7_done && !f.c8_done && open(f);
   const chapterOf = f => (!f.prologue_done ? '序章　月蝕之夜' : !f.c1_done ? '第一章　回來的人' : !f.boss1 ? '第二章　螢光低語'
     : !f.c3_done ? '第三章　沉默的礦脈' : !f.c4_done ? '第四章　師父的藥' : !f.c5_done ? '幕間　倒影村'
       : !f.boss3 ? '第五章　龍的約定' : !f.c6_done ? '第六章　空鎧之堡'
@@ -7238,6 +7240,7 @@
     return r;
   }
   const xpNeed = lv => 20 + lv * 18;
+  const BOSS_CAP = 0.025, ULT_CAP = 0.25; // 占王最大生命的比例
   // 前三級每級 +4，之後每級 +2
   const forgedAtk = (g, kind, id) => WEAPONS[kind][id].atk + Math.min(3, forgeLevel(g, id)) * 4 + Math.max(0, forgeLevel(g, id) - 3) * 2;
   const weaponOf = (g, kind = g.char) => WEAPONS[kind][g.stats.weapon[kind]];
@@ -8648,6 +8651,9 @@
   }
   function interact(g) {
     const p = g.player;
+    // 拉桿也能按上扳（很多人直覺按互動鍵）
+    const lever = g.objects.find(o => o.type === 'switch' && !o.on && !o.arrowOnly && !o.tone && Math.abs(o.x - (p.x + p.w / 2)) < 30 && Math.abs(o.y - (p.y + p.h)) < 8);
+    if (lever) { flipSwitch(g, lever); return true; }
     const o = g.objects.find(o => canUse(g, o) && Math.abs(o.x - (p.x + p.w / 2)) < 16 && Math.abs(o.y - (p.y + p.h)) < 4);
     if (!o) return false;
     if (o.type === 'visitor' || o.type === 'relicEcho') { encounter(g, o); return true; }
@@ -9490,7 +9496,7 @@
   function startUlt(g, up) {
     if (g.ult || g.oath < 100) { if (!g.ult) emit(g, 'deny', { text: '誓約值滿了才能放大招' }); return; }
     g.oath = 0;
-    for (const e of g.enemies) e.ultHits = 0;
+    for (const e of g.enemies) e.ultHits = e.ultTaken = 0;
     g.ult = { t: 0, who: g.char, hero: heroId(g), up };
     emit(g, 'ult', { who: heroId(g) });
   }
@@ -10023,6 +10029,15 @@
       } else dmg *= 1.5;
     }
     dmg = Math.max(1, Math.round(dmg));
+    // 裝備再強，王也要打一陣子：單下扣血有上限（只在傷害超模時才碰得到）
+    if ((d.boss || d.miniboss || e.hunt) && !g.versus) {
+      const share = d.boss ? BOSS_CAP : BOSS_CAP * 1.6;
+      dmg = Math.min(dmg, Math.max(1, Math.round(e.maxHp * share * (executed ? 4 : 1))));
+      if (g.ult) { // 一次大招最多扣四分之一
+        const left = Math.max(1, Math.round(e.maxHp * ULT_CAP) - (e.ultTaken || 0));
+        dmg = Math.min(dmg, left); e.ultTaken = (e.ultTaken || 0) + dmg;
+      }
+    }
     // 競技場逐擊結算，跳字與實扣生命用同一個數值，換人也不改已射出招式的倍率。
     if (g.versus && e.type === 'rival') dmg = Math.max(1, Math.round(dmg * ((g.src && g.src.vsPower) || g.vsPower())));
     e.hp -= dmg; e.flash = 8;
@@ -19618,10 +19633,10 @@
         if (o.timed && o.cool) { rect(x - 13, y - 35, 26, 5, '#140f20'); rect(x - 12, y - 34, Math.round(24 * o.cool / o.timed), 3, '#ff8d7c'); }
         const p = g.player;
         if (!o.on && !o.arrowOnly && Math.abs(p.x + p.w / 2 - o.x) < 56 && Math.abs(p.y + p.h - o.y) < 32) {
-          // 走近時浮出「J」鍵帽
+          // 走近時浮出「↑」鍵帽
           const ky = y - 46 + (Math.floor(tick / 16) % 2);
           rect(x - 7, ky - 1, 15, 15, '#140f20'); rect(x - 6, ky, 13, 13, '#ffe08a');
-          rect(x - 2, ky + 2, 6, 2, '#140f20'); rect(x + 1, ky + 2, 2, 8, '#140f20'); rect(x - 3, ky + 9, 6, 2, '#140f20'); rect(x - 3, ky + 7, 2, 3, '#140f20');
+          rect(x, ky + 2, 1, 2, '#140f20'); rect(x - 1, ky + 3, 3, 1, '#140f20'); rect(x - 2, ky + 4, 5, 1, '#140f20'); rect(x - 3, ky + 5, 7, 1, '#140f20'); rect(x - 1, ky + 6, 3, 5, '#140f20');
         }
       }
     }
@@ -21599,8 +21614,9 @@
     let top = 17;
     goalSee += ((hidden(x, top, w, lines.length * 9 + 24) ? 0.3 : 1) - goalSee) * 0.18;
     R.ctx.globalAlpha = goalSee;
-    if (g.flags.c1_done && !g.flags.boss4) { // 大目標一直掛著，才不會忘了自己在做什麼
-      const main = `主線：把團長帶回來　◆${Math.min(6, g.stats.shards)}/6`, mw = main.length * 5.6 + 8;
+    if (g.flags.c1_done) { // 章節一直掛著，才不會忘了自己跑到哪
+      const side = STORY.CHAPTERS[g.mapId] && STORY.CHAPTERS[g.mapId][0] === '閒章';
+      const main = `${side ? '你在支線區域｜' : ''}主線 ${STORY.chapterOf(g.flags).replace('　', '・')}`, mw = main.length * 5.6 + 8;
       R.rect(UW - 4 - mw, top, mw, 9, 'rgba(17,14,26,0.66)');
       R.text(main, UW - 8, top + 4.5, { size: 5.8, align: 'right', color: '#c9a7f0' });
       top += 10;
