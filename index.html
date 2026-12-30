@@ -4946,6 +4946,36 @@
     ['chapel', 12, 'greta', '聖水泡成這樣，喝下去比中毒還慘。', 'gg2'],
   ].map(([map, x, who, text, flag, then]) => ({ map, x, who, text, flag, then }));
 
+  // 支線和續篇共用委託人。進度獨立於收集任務，舊通關檔也能從上篇開始。
+  const TALES = [
+    { npc: 'smith', who: 'archer', need: 'boss1', unlock: '擊退苔王', first: 'rain_bowl', title: '屋裡的雨', last: 'rain_home', sequel: '換個地方漏',
+      line: '諾亞來得正好。拿個東西替我接一下。', later: '你哥在我這兒賒了半斤釘子。',
+      after: [['smith', '釘子還我了。少兩根。'], ['archer', '拿來釘窗台上的碗架了。兩層。']] },
+    { npc: 'greta', who: 'witch', need: 'c5_done', unlock: '走出倒影村', first: 'herb_paper', title: '藥方正面', last: 'herb_home', sequel: '換妳躺下',
+      line: '薇拉，洗手。來認認妳自己的字。', later: '我沒病。薇拉，妳把枕頭放下。',
+      after: [['greta', '薇拉今天休診。'], ['knight', '她說今天輪妳休息。'], ['greta', '那今天誰也別來。走，去吃飯。']] },
+    { npc: 'child', who: 'rogue', need: 'c5_done', unlock: '走出倒影村', first: 'reed_call', title: '兩短一長', last: 'reed_home', sequel: '第十三個座位',
+      line: '凜姊姊，妳聽得懂鳥說話嗎？', later: '凜姊姊，有個人坐了妳的位子。',
+      after: [['child', '下回還來嗎？'], ['rogue', '嗯。下回妳坐我膝蓋上。'], ['child', '那誰在台上？'], ['rogue', '洛恩。狐狸裝我改好了。']] },
+  ];
+  function nextTale(f, q) {
+    if (!q || f[q.last] || (f.boss4 && !f.a4_morning)) return null;
+    if (!f[q.first]) return f[q.need] || f.a4_morning ? q.first : null;
+    return f.a4_morning ? q.last : null;
+  }
+  function invitation(f, q) {
+    const id = nextTale(f, q);
+    if (!id) return [];
+    const first = id === q.first;
+    return [
+      [q.npc, first ? q.line : q.later],
+      ['?', [
+        { t: (first ? '支線' : '番外') + '・' + SPEAKERS[q.who][0] + '〈' + (first ? q.title : q.sequel) + '〉', scene: id },
+        { t: '等一下再來。' },
+      ], 'knight'],
+    ];
+  }
+
   const BIRTHDAY = [
     ['rogue', '洛恩，過來。你老師託我查的日子到了。'],
     ['?', [
@@ -5173,6 +5203,7 @@
       done: [['sister', '姊姊的信？'], ['n', '她看了很久，把信摺好收進懷裡。'], ['sister', '她說對不起。她從來沒講過這三個字。'], ['sister', '這個給你們。跑這麼遠，不能空手走。'], ['archer', '……寫下來就有用嗎。下次我也試試。']],
       reward: { coins: 150, potions: 1, xp: 80, bond: 'archer' }, rewardText: '150 金幣、藥水 +1、諾亞羈絆 +2。' },
     { id: 'herbs', npc: 'greta', title: '師父的藥草', kind: 'item', need: 4, itemName: '月光草', where: '迷霧沼澤各處', after: 'boss2',
+      homeAsk: [['greta', '你們回來得正好。護心藥快用完了，去沼澤摘四株月光草。'], ['witch', '要葉子背面是銀色的。我記得。']],
       ask: [['greta', '我要熬一帖護心藥，上王座前喝。缺月光草，四株。'], ['greta', '沼澤裡會發微光的那種。別拿到毒菇。'], ['witch', '師父，我分得出來了啦。']],
       wait: [['greta', '四株。挑葉子背面是銀色的。']],
       done: [['greta', '一株不少，也沒混毒菇。長大了。'], ['greta', '趁熱喝。苦是正常的。'], ['rogue', '……這不是正常的苦。']],
@@ -5218,14 +5249,26 @@
         ['adrian', '能啊。'],
         ['n', '他往旁邊挪了半個位子。'],
       ];
-      case 'witch': return [
+      case 'witch': return flags.herb_home ? [
+        ['adrian', '這張方子沒寫藥量。'],
+        ['witch', '寫了啊。'],
+        ['adrian', '「睡到自己醒」？'],
+        ['witch', '嗯。給您也開一張？'],
+        ['adrian', '勞駕。寫大一點，我貼門口。'],
+      ] : [
         ['adrian', '有支凳腳短了一點。我去拿刨子。'],
         ['witch', '別修。'],
         ['adrian', '……他也這麼說。'],
         ['witch', '他什麼時候說的？'],
         ['adrian', '你們兩個，一大早，輪流來看我有沒有修。'],
       ];
-      case 'archer': return [
+      case 'archer': return flags.rain_home ? [
+        ['adrian', '今天不下雨。'],
+        ['archer', '我知道。'],
+        ['n', '諾亞拿湯匙敲了敲碗邊。隔壁窗子馬上伸出另一把湯匙。'],
+        ['adrian', '我也可以先敲嗎？'],
+        ['archer', '你敲啊。我又沒走。'],
+      ] : [
         ['archer', '手給我。'],
         ['n', '諾亞往他掌心敲了三下。等了好一會兒，沒有回音。'],
         ['archer', '這時候你要敲一下。意思是「你站著別動，我來找你」。'],
@@ -5240,6 +5283,13 @@
         ['adrian', '這回是妳的。'],
         ['n', '凜把收下來的兩枚銅板推回去一枚。'],
         ['rogue', '……這個我自己挑。等我挑好了再收另一半。'],
+        ...(flags.reed_home ? [
+          ['n', '她走了兩步，又回來把那枚銅板撿走了。'],
+          ['adrian', '挑好了？'],
+          ['rogue', '嗯。小鈴給我留座位那天。'],
+          ['adrian', '那妳可得告訴我是哪一天啊。'],
+          ['rogue', '……要查日子，另外收錢。'],
+        ] : []),
       ] : [
         ['rogue', '有人託我查個日子。米雅的生日，你知道嗎？'],
         ['adrian', '……不知道。'],
@@ -5518,7 +5568,7 @@
   const WISHES = {
     witch: ['swamp', '一撮薄荷', '師父總說我把藥熬得太苦。這次我想先讓她嚐嚐甜的。', '她一口就喝光了。還問我，明天能不能再熬一鍋。'],
     archer: ['snow', '兩個箭靶', '哥哥把靶子釘得很低。我才發現，他一直蹲著陪我練箭。', '我在村口也釘了一對。小鈴說，明天換她教我。'],
-    rogue: ['forest', '樹上的哨子', '兩短一長，是說這條路安全。以前我從沒吹過這一聲。', '你聽，樹林那頭有人回我了。'],
+    rogue: ['forest', '樹上的哨子', '兩短一長，是說這條路安全。以前出任務，輪不到我吹這一聲。', '你聽，樹林那頭有人回我了。'],
     kash: ['ridge', '最後一班哨', '這裡曾經有個新兵，天一黑就怕。我陪他站了七晚。', '第八晚，換他陪我。那天我剛收到家書。'],
     bard: ['hill', '空一拍', '山上能聽到村裡的鐘。你幫我數數，回音慢了幾拍？', '我把最後一拍空下來了。讓村子自己唱。'],
     hunter: ['canopy', '回巢', '這根羽毛缺了個角。是我放回去的那隻隼，牠有孩子了。', '以後叫牠幫忙，得趕在餵飯前送牠回去。'],
@@ -5561,7 +5611,7 @@
   // 一次性地圖和房間，在地圖上算在哪一格
   const ATLAS_SAME = { dream: 'village', treeHeart: 'forest', oldLift: 'caves', tiltBell: 'swamp', frostTower: 'snow', owlNest: 'canopy', loomHall: 'abyss', bellCrypt: 'chapel', peakAltar: 'ridge', collapse: 'caves', mirror: 'village', ruin: 'castle', night: 'castle', school: 'castle', lesson: 'castle', quay: 'castle', crossing: 'castle', beacon: 'castle', playhouse: 'castle', rigging: 'castle', curtain: 'castle', wheatfield: 'castle', starmill: 'castle', bakery: 'castle', shade: 'village', arena: 'village', course: 'village', drill: 'village', mine: 'caves' };
 
-  root.STORY = { ATLAS, ATLAS_SAME, WISHES, PAIRS, ECHOES, VISITORS, needsLesson, needsPost, needsStage, needsOven, chapterOf, epilogue, benchTalk, SPEAKERS, TRIGGERS, OUTRO, CHAPTERS, LAST_LAMP, MEMORIES, CHILD, CLUES, RUMORS, BARKS, CAMP, BIRTHDAY, TALK, SIDE, NPC_NAMES, objective, progress };
+  root.STORY = { ATLAS, ATLAS_SAME, WISHES, PAIRS, ECHOES, VISITORS, needsLesson, needsPost, needsStage, needsOven, chapterOf, epilogue, benchTalk, SPEAKERS, TRIGGERS, OUTRO, CHAPTERS, LAST_LAMP, MEMORIES, CHILD, CLUES, RUMORS, BARKS, CAMP, BIRTHDAY, TALES, nextTale, invitation, TALK, SIDE, NPC_NAMES, objective, progress };
   if (typeof module !== 'undefined') module.exports = root.STORY;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -6198,9 +6248,16 @@
       ] },
       { spawn: [['husk', 6, 14], ['lancer', 24, 14]] },
       { goal: '守住退信，把空鎧引進塔光', at: [15, 14], until: 'clear', beam: true, finishDuel: true, hint: '塔光會削弱架勢，趁敵人發亮時反擊' },
-      { say: [
+      { say: g => [
         ['n', '最後一滴水乾了。墨跡浮了上來。'],
         ['smith', '「劍修好了。你留在這兒的湯碗也補好了，別再拿它接屋頂的水。」'],
+        ...(g.flags.rain_bowl === 'thunder' ? [
+          ['archer', '老鐸多寫一行就好了。'],
+          ['knight', '寫什麼？'],
+          ['archer', '「打雷的話，你弟還醒著。」'],
+        ] : g.flags.rain_bowl === 'half' ? [
+          ['n', '諾亞沿著那封信的正中間摺了一道。想了想，往自己這邊又讓了兩指。'],
+        ] : []),
         ['elder', '「艾德里安，這個月的房租照舊，兩個雞蛋。母雞病了就算了。」'],
         ['child', '「你上次說會教我寫自己的名字。我學會了。換你寫給我看。」'],
         ['n', '底下密密麻麻全是「小鈴」。最後一個鈴字，大得擠到了信封背面。'],
@@ -6274,6 +6331,11 @@
         ['archer', '九號的線怎麼短了一截？'],
         ['n', '凜抬了抬下巴。諾亞順著她的目光，看見了你袖口那排紅色的針腳。'],
         ['rogue', '他最愛管閒事。借他拉你一把。'],
+        ...(g.flags.reed_call ? [
+          ['n', g.flags.reed_call === 'borrow' ? '凜蜷起手指，照小鈴的樣子，攏在嘴邊。' : '凜拿指腹抹了抹蘆管上那個小小的缺口。'],
+          ['n', '兩短，一長。'],
+          ['rogue', '路上安全。都出來吧。'],
+        ] : []),
       ] },
       { card: ['你抬手。', '架上的狐狸也抬了一下手。'], art: 'cuff:stage' },
       { warp: ['curtain', 5, 14], lamp: 'hidden' },
@@ -6387,13 +6449,19 @@
       { goal: '拉風箱調火，烤好第一爐', at: [15, 14], until: { oven: true } },
       { sfx: 'bell2', at: [15, 11] }, { wait: 54 },
       { sfx: 'crust' },
-      { say: [
+      { say: g => [
         ['n', '爐獾拿鼻子把麵包頂了出來。洛恩咬了一大口。'],
         ['n', '喀嚓。薇拉原本捏著兩根筷子，聽見這一聲，才把它們放下。'],
         ['knight', '妳又要戳洞？'],
         ['witch', '你睡著那三天，我每天烤兩個。你那個冷了，我就拿筷子戳破外皮。'],
         ['witch', '閉著眼睛聽，很像你坐在那裡吃。'],
         ['n', '洛恩往她那邊靠了一點，又咬了一口。'],
+        ...(g.flags.herb_paper === 'shoulder' ? [
+          ['n', '你還沒轉過去，她已經摘好了帽子。'],
+        ] : g.flags.herb_paper === 'read' ? [
+          ['n', '薇拉把那張藥方從你口袋裡抽出來，遞給你。最後一行攤得平平的。'],
+          ['knight', '我在。'],
+        ] : []),
         ['witch', '寫給你的那封信，我重寫了十七遍。'],
         ['witch', '「你要回來」「我很害怕」……都讓我撕了。最後寫下來的第一句，倒是「早餐吃麵包」。'],
         ['knight', '唔。'],
@@ -6626,6 +6694,233 @@
       ] },
       { card: ['「洛恩。」', '「來了，老師。」'], art: 'bench' },
       { card: ['月蝕誓約', '完'] },
+    ] },
+    // ======================= 月鐘村・同行支線 =======================
+    { id: 'rain_bowl', map: 'village', optional: true, solo: true, steps: [
+      { actor: 'smith', as: 'smith', at: [59, 20], face: -1 },
+      { actor: 'archer', as: 'archer', at: [55, 20] },
+      { say: g => [
+        ['n', '老鐸從櫃底摸出一只藍邊的湯碗。碗底有三個小小的腳印。'],
+        ['archer', g.flags.c8_done ? '原來信上說的那只碗，一直在你這兒。' : '這是我家的。那三個腳印是我拿釘子鑿的。'],
+        ['smith', '你家的屋頂跟我家的，哪邊漏得厲害？'],
+        ['archer', '以前是我家。現在嘛……'],
+        ['n', '一滴雨砸在老鐸的光頭上。'],
+        ['smith', '接啊！'],
+      ] },
+      { task: 'rain' },
+      { say: [
+        ['archer', '我家的還好一點。就漏在大哥床頭。'],
+        ['knight', '他不會補？'],
+        ['archer', '每次都補。頭一晚漏左邊，第二晚漏右邊。'],
+        ['archer', '到第三晚，他就抱著被子來敲我的門。說借他睡半邊。'],
+        ['smith', '那幾年我替你家換過瓦。'],
+        ['n', '老鐸伸手比了比。'],
+        ['smith', '你哥那間，上頭還有一層閣樓。'],
+      ] },
+      { goal: '到屋簷下按 ↑，把空碗交給諾亞', at: [49, 20], until: { use: [49, 20] } },
+      { walk: 'archer', to: 51, speed: 1.2 },
+      { say: [
+        ['archer', '爹娘剛走那陣子，我一聽見打雷，就躲進被子裡。'],
+        ['archer', '我還嫌他這麼大了，連個屋頂都不會補。'],
+        ['?', [
+          { t: '你怎麼知道他不怕打雷？', tale: 'thunder', reply: [
+            ['archer', '他？他連龍都……'],
+            ['n', '遠處滾過一聲雷。諾亞把碗往臂彎裡收了收。'],
+            ['archer', '……每次都是他先睡著。'],
+          ] },
+          { t: '你有讓他睡半邊嗎？', tale: 'half', reply: [
+            ['archer', '沒。我在床上劃了條線，只分他一小條。'],
+            ['knight', '他睡得下？'],
+            ['archer', '他說睡得下。早上我都在他背上。'],
+          ] },
+        ], 'knight'],
+        ['n', '諾亞把碗扣在膝蓋上。指節落在那三個腳印上，一下，又一下。'],
+      ] },
+    ] },
+    { id: 'rain_home', map: 'village', optional: true, need: 'a4_morning', solo: true, steps: [
+      { actor: 'smith', as: 'smith', at: [59, 20], face: -1 },
+      { actor: 'archer', as: 'archer', at: [55, 20] },
+      { say: [
+        ['smith', '天快黑了。他說今天非把那塊瓦釘牢不可。'],
+        ['archer', '他上屋頂了？'],
+        ['smith', '沒。你去窗外看看。'],
+      ] },
+      { actor: 'adrian', as: 'captain', at: [47, 20] },
+      { goal: '到窗外按 ↑ 聽雨', at: [49, 20], until: { use: [49, 20] } },
+      { walk: 'archer', to: 51, speed: 1.6 },
+      { say: g => [
+        ['n', '窗裡，艾德里安拿著一把湯匙，從杯子舀水，一滴一滴往碗裡放。'],
+        ['archer', '大哥。'],
+        ['adrian', '啊。'],
+        ['archer', '……你買釘子幹嘛？'],
+        ['adrian', '光借碗，他要問。'],
+        ['adrian', '我聽老鐸說，你小時候怕雷。可你現在這麼大了，我怕直接問，你會不好意思。'],
+        ...(g.flags.rain_bowl === 'thunder' ? [
+          ['archer', '那我問。大哥，你怕不怕打雷？'],
+          ['n', '他把湯匙擱下。小小的一聲，聽得很清楚。'],
+          ['adrian', '怕。這幾天晚上都沒怎麼睡。'],
+          ['archer', '快點過來。被子我曬過了。'],
+        ] : [
+          ['archer', '我床上有條線，你看到了沒？'],
+          ['adrian', '嗯。'],
+          ['archer', '大的那邊給你。你現在翻身會踢人。'],
+          ['adrian', '你怎麼知道？'],
+          ['archer', '你以前也踢。'],
+        ]),
+      ] },
+      { card: ['後半夜，雨換了個地方下。', '一大一小兩雙鞋，在同一張床底下。'], art: 'rain:home' },
+    ] },
+    { id: 'herb_paper', map: 'village', optional: true, solo: true, steps: [
+      { actor: 'greta', as: 'greta', at: [70, 20], face: -1 },
+      { actor: 'witch', as: 'witch', at: [66, 20] },
+      { say: g => [
+        ['n', g.clues.c_swamp ? '你見過這張藥方的背面。那次在沼澤，沒敢把它翻過來。' : '葛蕾塔從一本厚書裡抽出半張紙。四個角都沾著麵粉。'],
+        ['witch', '「病人不肯躺下。手掌有傷。兩肩瘀青。」'],
+        ['witch', '師父，這是妳的字啊。'],
+        ['greta', '往下看。'],
+        ['witch', '「我沒有。」'],
+        ['knight', '……這三個字是妳的。'],
+        ['greta', '去把紙裡夾的藥揀出來。銀背的兩片，別的放回去。'],
+      ] },
+      { task: 'leaf' },
+      { say: g => [
+        ['n', '葉子底下，露出一個被劃掉好幾次的名字。薇拉。'],
+        ['witch', '那晚妳說藥沒用了。我看妳還在寫，以為妳想到別的辦法救他。'],
+        ['greta', '我還有個病人，站在門口，死也不肯把背上的人放下來。'],
+        ['knight', '兩肩瘀青……我的肩甲。'],
+        ['greta', g.flags.q_herbs ? '後來我叫你們採四株草。兩株熬給你們，兩株，她還欠我沒喝。' : '藥熱了三次。她溜得比誰都快。'],
+      ] },
+      { goal: '到藥鋪東邊，按 ↑ 在草地上攤開藥方', at: [76, 20], until: { use: [76, 20] } },
+      { walk: 'witch', to: 74, speed: 1.6 },
+      { say: [
+        ['witch', '你別看我。你一看我，我又要說我沒事。'],
+        ['?', [
+          { t: '背過身，把肩膀借給她。', tale: 'shoulder', reply: [
+            ['n', '背後很久沒有動靜。後來，有個硬硬的東西抵住你的肩胛。'],
+            ['witch', '……帽尖。等我一下。'],
+            ['n', '這回輕多了。'],
+          ] },
+          { t: '閉上眼，請她念完。', tale: 'read', reply: [
+            ['witch', '「睡前服。有人陪著才能睡，就叫那個人留下來。」'],
+            ['knight', '底下還有一行。'],
+            ['witch', '你閉眼怎麼知道？'],
+            ['knight', '因為妳偷把紙摺起來了。'],
+            ['witch', '「叫不出口，就把這張紙拿給他。」'],
+          ] },
+        ], 'knight'],
+        ['n', '你們坐到街上的藥味散了。薇拉的手慢慢鬆開，紙留在你手裡。'],
+      ] },
+    ] },
+    { id: 'herb_home', map: 'village', optional: true, need: 'a4_morning', solo: true, steps: [
+      { actor: 'greta', as: 'greta', at: [70, 20], face: -1 },
+      { actor: 'witch', as: 'witch', at: [66, 20] },
+      { say: g => [
+        ['witch', '病人不肯躺下。手指燙傷。連續三晚坐在椅子上睡。'],
+        ['greta', '我沒有。'],
+        ['n', '薇拉刷刷添了三個字。'],
+        ['greta', '……那是妳的病歷。'],
+        ['witch', g.flags.wish_witch === 2 ? '薄荷湯我熬好了。上次妳要的那一鍋。' : '藥交給我。妳去睡。'],
+        ['greta', '我一躺下，外頭有人敲門怎麼辦？'],
+      ] },
+      { goal: '到藥鋪右邊按 ↑，替她掛上看診的牌子', at: [75, 20], until: { use: [75, 20] } },
+      { walk: 'witch', to: 72, speed: 1.3 },
+      { say: g => [
+        ['n', '你翻過木牌。「今日看診　薇拉」。木頭曬白了，只有這幾個字底下還是深色的。'],
+        ['witch', '師父，這是妳什麼時候刻的？'],
+        ['greta', '妳五歲。'],
+        ['witch', '……我那時候連藥缽都端不穩。'],
+        ['greta', '所以一直等。等得都困了。'],
+        ...(g.flags.herb_paper === 'shoulder' ? [
+          ['n', '薇拉背過身。葛蕾塔靠上去，哎了一聲。'],
+          ['witch', '帽尖。等我一下。'],
+        ] : [
+          ['n', '葛蕾塔伸出兩根手指，夾著那張摺得很小的紙。'],
+          ['witch', '我留下來。等妳睡著再去開門。'],
+        ]),
+      ] },
+      { card: ['第一位病人睡到了下午。', '第二位抱著一副肩甲，在門檻上坐到了傍晚。'], art: 'leaf:home' },
+      { say: [
+        ['witch', '修鎧甲要往左走兩間。'],
+        ['knight', '我知道。'],
+        ['witch', '那你在這裡等什麼？'],
+        ['knight', '等妳下班。'],
+      ] },
+    ] },
+    { id: 'reed_call', map: 'village', optional: true, solo: true, steps: [
+      { actor: 'child', as: 'child', at: [31, 20] },
+      { actor: 'rogue', as: 'rogue', at: [35, 20], face: -1 },
+      { say: g => [
+        ['child', '林子裡有一隻鳥，老是唱到一半就停。'],
+        ['n', g.flags.q_kite ? '小鈴從紅風箏的第二條尾巴上，拆下一截蘆管。' : '小鈴摸出一截蘆管。上面纏著兩根紅絲，和她形容過的風箏一樣。'],
+        ['child', '我用爸爸做的哨子跟牠唱。一開始牠都不理我。'],
+        ['rogue', '妳唱給我聽。'],
+        ['n', '兩聲短的，一聲長的。凜摸了摸腰帶上繫哨子的空繩圈。'],
+        ['rogue', '……我的哨子，還掛在林子裡。風一吹，能響兩聲。'],
+        ['child', '所以那隻鳥是妳嗎？'],
+        ['rogue', g.flags.wish_rogue === 2 ? '上回在林子裡回我的，是妳？再吹一次，我去那頭聽。' : '也許。妳教洛恩吹一次，我去那邊聽。'],
+      ] },
+      { walk: 'rogue', to: 46, speed: 2 },
+      { task: 'reed' },
+      { wait: 24 }, { sfx: 'reedShort' }, { wait: 15 }, { sfx: 'reedShort' }, { wait: 32 },
+      { say: [
+        ['n', '街那頭回了兩聲。小鈴伸長了脖子，等第三聲。'],
+        ['child', '好像又飛走了。'],
+        ['knight', '走。去找她。'],
+      ] },
+      { goal: '到月燈旁，按 ↑ 找凜', at: [44, 20], until: { use: [44, 20] } },
+      { walk: 'child', to: 41, speed: 2.4 },
+      { say: [
+        ['rogue', '以前這聲哨子一響，我們就能從藏身的地方出來。兩短一長，路上安全。'],
+        ['rogue', '最後那回，我在草裡趴了一整夜。一直沒等到。'],
+        ['child', '可是我每天都有吹。'],
+        ['rogue', '嗯。原來我藏得那麼好，妳也找得到。'],
+        ['?', [
+          { t: '替凜跟小鈴借一晚哨子。', tale: 'borrow', reply: [
+            ['child', '可以。早上要還我喔。'],
+            ['rogue', '好。'],
+            ['child', '妳要自己拿來。不能叫洛恩哥哥送。'],
+          ] },
+          { t: '跟小鈴學怎麼削一支。', tale: 'carve', reply: [
+            ['n', '凜拿過匕首，削得又薄又勻。沒聲音。'],
+            ['child', '要在這裡缺一個小牙齒，氣才過得去。'],
+            ['rogue', '……這回換我學。妳慢點。'],
+          ] },
+        ], 'knight'],
+        ['n', '走出好遠，身後才傳來兩聲短的。第三聲拖得很長，換了兩次氣。'],
+        ['child', '聽！這次牠唱完了。'],
+      ] },
+    ] },
+    { id: 'reed_home', map: 'village', optional: true, need: 'a4_morning', solo: true, steps: [
+      { actor: 'child', as: 'child', at: [31, 20] },
+      { actor: 'rogue', as: 'rogue', at: [35, 20], face: -1 },
+      { say: g => [
+        ['rogue', '誰？'],
+        ['child', '你們戲班那隻狐狸。牠尾巴太大，占了兩個。'],
+        ['n', g.flags.reed_call === 'borrow' ? '小鈴吹響那截蘆管。凜還回來時，在繩頭綁了一隻很小的狐狸。' : '兩支蘆哨一齊響了。缺了牙的那支，聲音還有點漏風。'],
+        ['child', '快點，要開演了。'],
+      ] },
+      { actor: 'bard', as: 'bard', at: [54, 20], face: -1 },
+      { goal: '往右走，到雲雀身旁按 ↑ 揭幕', at: [52, 20], until: { use: [52, 20] } },
+      { walk: 'rogue', to: 50, speed: 2.6 },
+      { walk: 'child', to: 48, speed: 2.8 },
+      { say: g => [
+        ['n', '攤子後面，十二張小凳子一字排開。十一個紙人，一隻佔了兩張凳子的木狐狸。'],
+        ['rogue', '算術誰教的？'],
+        ['knight', '我老師。'],
+        ['child', '凜姊姊，妳坐這兒。第十三個是我的膝蓋。'],
+        ['rogue', '……妳要被我坐扁了。'],
+        ['n', '凜坐在地上，把下巴擱在小鈴膝頭。'],
+        ['bard', g.flags.bill === 'rin' ? '今晚獻唱，凜——欸？那台上的是誰？' : '十二人戲班，今晚難得全坐在台下。台上那位，報個名吧。'],
+        ['child', '小鈴！今天換我唱給你們聽。'],
+        ['n', '第一句才唱到一半，她就打了個嗝。'],
+        ['rogue', '……早了半拍。'],
+      ] },
+      { card: ['沒有人替她唱。', '十一個紙人跟著凜，等小鈴自己把那口氣嚥下去。'], art: 'reed:home' },
+      { say: [
+        ['child', '好啦。重來。'],
+        ['rogue', '好。'],
+        ['n', '凜給她起了個頭。台上那個聲音，慢慢蓋過了她的。'],
+      ] },
     ] },
     // 真結局之後，在村裡的月燈接下凜的邀請。舊存檔也能直接赴約。
     { id: 'mia_day', map: 'village', need: 'a4_morning', optional: true, solo: true, steps: [
@@ -8697,6 +8992,7 @@
           emit(g, 'storySave');
         }
         if (pick.scene) d.scene = pick.scene;
+        if (pick.tale && g.cine) g.cine.tale = pick.tale;
         if (pick.greeting && g.cine) g.cine.greeting = pick.greeting;
         if (pick.bread && g.cine) g.cine.bread = pick.bread;
         if (pick.bill && g.cine) g.cine.bill = pick.bill;
@@ -8749,6 +9045,7 @@
     const s = (ST.SCENES || []).find(s => (request ? s.id === request : !s.optional) && s.map === g.mapId && !g.flags[s.done || s.id] && (!s.need || g.flags[s.need]) && (!s.when || s.when(g)) && (!s.area || inArea(g.player, s.area)));
     if (!s) return false;
     g.cine = { id: s.id, steps: s.steps, i: 0, t: 0, began: false, actors: [], cam: null, card: null };
+    if (s.optional) g.cine.leader = heroId(g);
     if (s.solo) { g.cine.solo = true; fitParty(g); }
     if (s.lantern) g.cine.lantern = { x: (s.lantern[0] + 0.5) * TILE, y: s.lantern[1] * TILE - 35, r: 56, flash: 0 };
     // 序章打輸就從這場戲開始的地方重來，不用整段城牆再走一次
@@ -8773,15 +9070,29 @@
     }
   }
   function endScene(g) {
-    g.flags[g.cine.id] = true;
+    g.flags[g.cine.id] = g.cine.tale || true;
     if (g.cine.bread) g.flags.bread = g.cine.bread;
     if (g.cine.bill) g.flags.bill = g.cine.bill;
     if (g.cine.address) g.flags.address = g.cine.address;
     if (g.cine.watchLight) g.flags.watchLight = g.cine.watchLight;
     if (g.cine.greeting) g.flags.greeting = g.cine.greeting;
-    const id = g.cine.id;
+    const { id, leader } = g.cine;
     g.cine = null;
-    if (id === 'a4_home' || id === 'mia_day') emit(g, 'storySave');
+    // 村裡的支線暫時由洛恩走位，散場後把操作還給原本的領隊。
+    if (leader && leader !== heroId(g) && partyOf(g).includes(leader)) {
+      setHero(g, leader);
+      resetCombo(g.player);
+      g.player.hp = g.party[leader].hp;
+      g.player.mp = g.party[leader].mp;
+    }
+    const tale = ST.TALES.find(q => id === q.first || id === q.last);
+    if (tale) {
+      if (id === tale.first) {
+        g.bond[tale.who] = (g.bond[tale.who] || 0) + 2;
+        emit(g, 'toast', { text: CHARS[tale.who].name + '的羈絆 +2　・　' + (g.flags.a4_morning ? '再交談可看番外' : '真結局後再回來看看') });
+      }
+      emit(g, 'storySave');
+    } else if (id === 'a4_home' || id === 'mia_day') emit(g, 'storySave');
     if (id === 'a4_morning') {
       reveal(g, id);
       emit(g, 'ending', { kind: 'true' });
@@ -9030,6 +9341,42 @@
     return o.baked >= 162;
   }
 
+  // 村裡的近景小遊戲。沒有倒數或失敗懲罰，K 可以請夥伴接手。
+  function stepTask(g, c, kind, press) {
+    if (!c.task) {
+      c.task = { kind, n: 0, age: 0, pos: 1, miss: 0 };
+      if (kind === 'rain') c.task.leaks = [0, 2, 1];
+      if (kind === 'leaf') c.task.leaves = [false, true, false, true, false].map(silver => ({ silver, turned: false }));
+    }
+    const a = c.task;
+    if (press.skill) return true;
+    if (a.finish) return --a.finish === 0;
+    a.age++;
+    if (a.miss) a.miss--;
+    const dir = Number(press.right) - Number(press.left);
+    if (kind === 'rain') {
+      a.pos = Math.max(0, Math.min(2, a.pos + dir));
+      if (a.age < 74) return false;
+      a.age = 0;
+      if (a.pos !== a.leaks[a.n]) { a.miss = 38; return false; }
+      emit(g, 'cue', { name: 'knock' });
+    } else if (kind === 'leaf') {
+      a.pos = (a.pos + dir + a.leaves.length) % a.leaves.length;
+      const leaf = a.leaves[a.pos];
+      if (!(press.attack || press.jump) || leaf.turned) return false;
+      leaf.turned = true;
+      emit(g, 'cue', { name: 'rustle' });
+      if (!leaf.silver) { a.miss = 42; return false; }
+    } else {
+      if (!dir) return false;
+      emit(g, 'cue', { name: dir < 0 ? 'reedShort' : 'reedLong' });
+      if (dir !== (a.n < 2 ? -1 : 1)) { a.miss = 42; return false; }
+    }
+    a.miss = 0;
+    if (++a.n === (kind === 'leaf' ? 2 : 3)) a.finish = 36;
+    return false;
+  }
+
   // 'hold' 只跑重力，'control' 由場景接管操作，'use' 吃掉互動鍵，null 照常遊玩。
   function stepCine(g, press, input) {
     const c = g.cine;
@@ -9044,6 +9391,9 @@
           return 'hold';
         }
         next();
+      } else if (s.task) {
+        if (!stepTask(g, c, s.task, press)) return 'control';
+        c.task = null; next();
       } else if (s.card) {
         if (!c.began) { c.began = true; c.card = { title: s.card[0], sub: s.card[1], art: s.art, lines: s.lines }; emit(g, 'card'); }
         c.t++; c.card.t = c.t;
@@ -9490,7 +9840,11 @@
     emit(g, 'toast', { text: `${q.title}——${q.rewardText}` });
   }
   function talkNpc(g, npc) {
-    const speak = lines => { g.dialog = { i: 0, lines }; };
+    const tale = !g.noStory && g.mapId === 'village' && ST.TALES.find(q => q.npc === npc);
+    const speak = lines => {
+      const extra = tale && ST.invitation(g.flags, tale);
+      g.dialog = { i: 0, lines: extra && extra.length ? lines.concat(extra) : lines };
+    };
     // 1. 已經幫上忙的人，見面時道謝
     for (const q of ST.SIDE) {
       const st = g.side[q.id];
@@ -9510,12 +9864,13 @@
     const q = ST.SIDE.find(q => q.npc === npc && !g.side[q.id] && (!q.after || g.flags[q.after]));
     if (q) {
       g.side[q.id] = { s: 'active', n: 0 };
-      speak(q.ask);
+      speak(g.flags.a4_morning && q.homeAsk || q.ask);
       emit(g, 'quest', { done: false, title: q.title });
       return;
     }
     // 4. 閒聊
     if (npc === 'captain') return speak(ST.benchTalk(heroId(g), g.flags));
+    if (tale && g.flags[tale.last]) return speak(tale.after);
     const table = (npc === 'hunter' && g.flags.q_letter) ? ST.TALK.hunterDone : ST.TALK[npc];
     if (table) speak(table[Math.min(ST.progress(g.flags), table.length - 1)]);
   }
@@ -13317,6 +13672,9 @@
     save: () => arp([67, 74, 79, 86], 0.12, 'triangle', 0.22),
     buy: () => arp([79, 83, 86], 0.06, 'square', 0.12),
     deny: () => tone('square', 140, 110, 0.14, 0.14),
+    reedShort: () => { noise(0.09, 0.08, 2150, 0, 'bandpass'); tone('sine', 955, 1120, 0.16, 0.1); },
+    reedLong: () => { noise(0.47, 0.09, 2150, 0, 'bandpass'); tone('sine', 1110, 944, 0.72, 0.1); },
+    rustle: () => { noise(0.12, 0.11, 3400, 0, 'bandpass'); noise(0.13, 0.08, 2200, ac.currentTime + 0.06, 'bandpass'); },
     knock: () => { noise(0.045, 0.33, 1100); tone('sine', 248, 128, 0.14, 0.27); },
     crust: () => {
       for (const [dt, v] of [[0, 0.23], [0.027, 0.18], [0.071, 0.14], [0.14, 0.09], [0.18, 0.05]])
@@ -18988,6 +19346,119 @@
   };
 
   const ART = {
+    // 屋簷的三處漏水點和藍邊碗。雨過後，床下只剩兩雙鞋。
+    rain(t, o) {
+      const a = o.task, ink = '#16172b', wood = o.home ? '#69382d' : '#363147';
+      sky(o.home ? ['#803d55', '#da7b50', '#ecad63', '#ffeaa3'] : ['#142339', '#284367', '#536786', '#98b4ad']);
+      disc(131, 36, 16, o.home ? '#ffdd96' : '#9abfc8');
+      roofs(73, o.home ? '#984840' : '#253250', true, t);
+      for (let j = 0; j < 64; j++) {
+        const y = (rnd(j) * 89 + t * 0.8) % 89;
+        line(rnd(93 + j) * W, y, rnd(93 + j) * W - 1, y + 5, '#e1f8ff60');
+      }
+      for (const x of [5, 66, 122, 183]) {
+        px(x, 0, 6, 85, ink); px(x, 0, 1, 85, wood);
+      }
+      px(0, 0, W, 19, ink); px(0, 16, W, 2, wood);
+      px(0, 70, W, 38, wood); px(0, 70, W, 2, '#d49768');
+      if (o.home) {
+        px(16, 43, 160, 14, ink); px(16, 31, 160, 15, '#973949'); px(20, 42, 154, 2, '#f3b766');
+        for (let i = 0; i < 12; i++) px(18 + 13 * i, 31, 6, 9, '#b75546');
+        for (const x of [21, 163]) px(x, 56, 8, 21, ink);
+        for (const x of [58, 70, 107, 122]) {
+          const y = x < 80 ? 63 : 59;
+          px(x - 1, y - 2, 12, 13, ink); px(x, y, 10, 8, '#824238');
+          px(x - 4, 68, 15, 7, ink); px(x - 3, 69, 13, 3, '#bf6940'); px(x, y, 10, 2, '#eca856');
+        }
+      } else if (a) {
+        const x = 40 + a.pos * 56, y = 63;
+        for (const u of [40, 96, 152]) {
+          px(u - 8, 18, 16, 4, ink); px(u - 1, 22, 3, 3, '#8eb8d2');
+          px(u - 12, 74, 24, 1, '#977375');
+        }
+        if (!a.finish) {
+          const tx = 40 + a.leaks[a.n] * 56, drop = 24 + Math.floor(37 * Math.pow(a.age / 74, 2));
+          px(tx - 5, 19, 11, 2, '#ffcf60');
+          disc(tx, drop, 3, '#58c4f2'); px(tx, drop - 5, 1, 4, '#c9ffff'); px(tx - 1, drop - 1, 2, 2, '#ffffff');
+        }
+        for (let j = 0; j < 11; j++) {
+          px(x - 18 + j, y + j, 37 - 2 * j, 1, ink);
+          px(x - 16 + j, y + j, 33 - 2 * j, 1, j < 3 ? '#5482c9' : '#f6daad');
+        }
+        px(x - 18, y - 1, 37, 2, '#fff3cf'); px(x - 7, y + 11, 15, 2, ink);
+        for (let j = 0; j < 3; j++) px(x - 5 + j * 4, y + 5, 2, 3, '#956453');
+      }
+    },
+    leaf(t, o) {
+      const a = o.task, ink = '#153036';
+      sky(['#142931', '#2c4846', '#39604e', '#223339']);
+      for (let i = 0; i < 65; i++) px(rnd(i) * W, rnd(i + 80) * H, 4 + rnd(i + 10) * 17, 1, '#162d3288');
+      for (const d of [-1, 1]) {
+        const x = 96 + d * 78;
+        px(x - 8, 3, 16, 15, '#876043'); px(x - 11, 14, 22, 21, ink);
+        px(x - 9, 18, 18, 15, d < 0 ? '#365c5f' : '#795051'); px(x - 6, 19, 2, 8, '#d6e9b0');
+      }
+      px(25, 25, 147, 51, ink); px(23, 22, 146, 51, '#d2a969'); px(25, 24, 142, 46, '#f2d999');
+      for (let j = 0; j < 7; j++) px(30, 29 + j * 6, 131, 1, '#d6b573');
+      const sprig = (x, y, color, vein) => {
+        for (let j = 0; j < 27; j++) {
+          const w = Math.round(Math.sin(j / 27 * Math.PI) * 7), u = x + Math.round((26 - j) / 5);
+          px(u - w, y + j, 2 * w + 1, 1, color);
+          if (j > 4 && j < 24 && j % 6 === 0) for (const d of [-1, 1]) line(u, y + j, u + d * 4, y + j - 4, vein);
+        }
+        line(x, y + 32, x + 5, y + 3, vein);
+      };
+      if (o.home) {
+        for (let j = 0; j < 31; j++) px(44 + j * 3, 31 + rnd(j) * 9, 2, 3 + rnd(j + 50) * 7, '#78593d');
+        px(50, 49, 70, 1, '#866644'); px(114, 51, 13, 13, '#b84237'); px(117, 54, 7, 7, '#f4bc76');
+        sprig(35, 44, '#4e9468', ink); sprig(143, 23, '#509772', ink);
+      } else if (a) a.leaves.forEach((l, i) => {
+        const x = 38 + i * 28;
+        if (i === a.pos) {
+          px(x - 10, 26, 25, 42, '#ffefb7'); px(x - 10, 67, 25, 2, '#b34325');
+          for (let j = 0; j < 5; j++) px(x - 2 + j, 17 + j, 9 - 2 * j, 1, '#ffcd55');
+        }
+        sprig(x, 31, !l.turned ? '#427953' : l.silver ? '#85c3bf' : '#aa6937', l.turned && l.silver ? '#ffffff' : ink);
+        if (l.turned) {
+          if (l.silver) { line(x - 4, 60, x, 64, ink, 2); line(x, 64, x + 7, 57, ink, 2); }
+          else { line(x - 4, 57, x + 4, 65, ink, 2); line(x - 4, 65, x + 4, 57, ink, 2); }
+        }
+      });
+    },
+    reed(t, o) {
+      const ink = '#29172e', a = o.task;
+      sky(['#552544', '#ad4151', '#ed7950', '#ffbb62']);
+      disc(96, 46, 29, '#ffd68b');
+      for (let j = 0; j < 36; j++) {
+        const x = rnd(j) * W, y = (rnd(j + 9) * 86 + t / 7) % 86;
+        px(x + Math.sin(y / 9) * 4, y, 2, 1, '#ffe5a7');
+      }
+      for (const d of [-1, 1]) for (let j = 0; j < 84; j++) {
+        const w = Math.round(39 - 13 * Math.sin(j / 29));
+        px(d === 1 ? W - w : 0, j, w, 1, '#621e37');
+        for (let i = 0; i < 3; i++) px(95 + d * (96 - w + i * 8), j, 3, 1, i ? '#42182c' : '#ef9250');
+      }
+      if (o.home) {
+        px(0, 66, W, 28, ink);
+        person(96, 60, 29, '#542037', { rim: '#f2a164', side: 1 });
+        for (const d of [-1, 1]) disc(96 + d * 6, 38, 3, '#a52c41');
+        for (let i = 0; i < 11; i++) {
+          const x = 16 + i * 16, y = 69 + Math.round(2 * Math.sin(t / 9 + i));
+          px(x - 5, y, 11, 11, '#d78357'); px(x - 4, y - 7, 9, 8, '#ffe3a9');
+          line(x - 4, y - 7, x + 4, y, '#e3a069');
+        }
+      } else if (a) {
+        px(52, 53, 88, 11, ink); px(54, 54, 84, 8, '#c47839'); px(54, 55, 84, 2, '#ffd57b');
+        for (const x of [63, 76, 88, 126]) px(x, 54, 3, 8, x === 126 ? '#ae2735' : '#683727');
+        for (let j = 0; j < 26; j++) px(126 + j, 61 + j / 2 + 2 * Math.sin(t / 9 + j / 5), 3, 3, '#f03833');
+        for (let i = 0; i < 3; i++) {
+          const x = 54 + 24 * i, w = i === 2 ? 36 : 14;
+          px(x - 2, 31, w + 4, 10, ink);
+          px(x, 33, w, 6, i < a.n ? '#fff2aa' : '#935463');
+          if (i === a.n) px(x, 44, w, 2, '#8b2524');
+        }
+      }
+    },
     // 月燈旁的兩只搪瓷杯。米雅休假的早晨，桌上擠了六只。
     camp(t, o) {
       const day = o.birthday, ink = day ? '#462638' : '#151326';
@@ -19280,11 +19751,11 @@
   };
 
   // 畫到介面畫布上。W/H 固定，cx 是 UI 的 2D context
-  function draw(cx, id, t, uw, uh) {
+  function draw(cx, id, t, uw, uh, task) {
     if (!ART[id.split(':')[0]] || !root.document) return false;
     if (!cv) { cv = root.document.createElement('canvas'); cv.width = W; cv.height = H; x = cv.getContext('2d'); }
     const [name, variant] = id.split(':');
-    ART[name](t, { birthday: variant === 'birthday', dawn: variant === 'dawn', name: variant === 'name', empty: variant === 'empty', stage: variant === 'stage' });
+    ART[name](t, { task, home: variant === 'home', birthday: variant === 'birthday', dawn: variant === 'dawn', name: variant === 'name', empty: variant === 'empty', stage: variant === 'stage' });
     const zoom = 1 + Math.min(0.06, t / 6000), was = cx.imageSmoothingEnabled;
     cx.imageSmoothingEnabled = false;
     cx.drawImage(cv, (uw - uw * zoom) / 2, (uh - uh * zoom) / 2, uw * zoom, uh * zoom);
@@ -22753,7 +23224,10 @@
     R.ctx.globalAlpha = goalSee;
     if (g.flags.c1_done && !calm) { // 章節一直掛著，才不會忘了自己跑到哪
       const side = STORY.CHAPTERS[g.mapId] && STORY.CHAPTERS[g.mapId][0] === '閒章';
-      const main = `${side ? '你在支線區域｜' : ''}主線 ${STORY.chapterOf(g.flags).replace('　', '・')}`, mw = main.length * 5.6 + 8;
+      const id = g.cine && g.cine.id, tale = id && STORY.TALES.find(q => q.first === id || q.last === id);
+      const main = tale ? CORE.CHARS[tale.who].name + '・' + (tale.first === id ? tale.title : tale.sequel)
+        : id === 'mia_day' ? '米雅・慢一刻' : `${side ? '你在支線區域｜' : ''}主線 ${STORY.chapterOf(g.flags).replace('　', '・')}`;
+      const mw = main.length * 5.6 + 8;
       R.rect(UW - 4 - mw, top, mw, 9, 'rgba(17,14,26,0.66)');
       R.text(main, UW - 8, top + 4.5, { size: 5.8, align: 'right', color: '#c9a7f0' });
       top += 10;
@@ -23126,7 +23600,8 @@
       const fresh = STORY.SIDE.some(q => q.npc === key && !g.side[q.id] && (!q.after || g.flags[q.after]));
       const drop = STORY.SIDE.some(q => q.to === key && g.side[q.id] && g.side[q.id].s === 'active');
       const thank = STORY.SIDE.some(q => (q.to || q.npc) === key && g.side[q.id] && g.side[q.id].thank);
-      const mark = fresh ? ['！', '#b8321e'] : drop ? ['？', '#1c655c'] : thank ? ['…', '#3a2a4a'] : null;
+      const tale = !g.noStory && g.mapId === 'village' && STORY.nextTale(g.flags, STORY.TALES.find(q => q.npc === key));
+      const mark = thank ? ['…', '#3a2a4a'] : drop ? ['？', '#1c655c'] : tale ? ['★', '#703261'] : fresh ? ['！', '#b8321e'] : null;
       if (mark) {
         const by = y - 40 * K + Math.sin(tick / 16) * 1.5;
         R.rect(x - 6, by - 7, 12, 13, '#1a1426'); R.rect(x - 5, by - 6, 10, 11, '#f1e6c9');
@@ -23349,7 +23824,23 @@
     ctx.globalAlpha = 1;
   }
 
+  function taskPanel(a) {
+    const [title, hint, retry, done] = {
+      rain: ['屋裡的雨', '← →　移動湯碗，接住金線下方的雨滴', '沒接到，再等一滴。', '叩、叩、叩。'],
+      leaf: ['藥方正面', '← →　選葉子　 J／空白　翻面找出兩片銀葉', '這片是褐背的，換一片。', '葉脈裡夾著一點麵粉。'],
+      reed: ['兩短一長', '←　吹短聲　 →　吹長聲　　照著兩短一長回哨', '先吹兩次短的，再吹一次長的。', '聲音過了街角。'],
+    }[a.kind];
+    CUTS.draw(R.ctx, a.kind, tick, UW, UH, a);
+    R.rect(0, 0, UW, 22, 'rgba(10,9,22,0.86)');
+    R.text(title, 12, 11, { size: 9, bold: true, color: '#f1e6c9' });
+    R.text(a.n + ' / ' + (a.kind === 'leaf' ? 2 : 3), UW - 12, 11, { size: 8, align: 'right', color: '#ffda7c' });
+    R.rect(0, 164, UW, 52, '#100d1e');
+    R.text(a.finish ? done : a.miss ? retry : hint, UW / 2, 181, { size: 8.5, align: 'center', color: a.miss ? '#ffb588' : '#fff1cb' });
+    R.text('K　交給夥伴', UW / 2, 201, { size: 6.5, align: 'center', color: '#beaaca' });
+  }
+
   function overlays() {
+    if (g.cine && g.cine.task) return taskPanel(g.cine.task);
     if (banner.t > 0 && !intro && !g.dialog) {
       const a = Math.min(1, banner.t / 30, (140 - banner.t) / 18 + 0.01);
       R.ctx.globalAlpha = Math.max(0, a);
@@ -24060,6 +24551,18 @@
     const open = list.filter(q => g.side[q.id].s !== 'done');
     const txt = open.map(q => `${q.title}${q.need ? ` ${Math.min(q.need, sideCount(q))}/${q.need}` : ''}`).join('　') || (list.length ? '聽到的請求都辦完了' : '（和村民聊聊，也許有人需要幫忙）');
     R.text(`受託（順路就好）　${txt}`, 14, 124, { size: 6, color: '#b9c3d6' });
+    R.panel(8, 134, 368, 66);
+    R.text('月鐘村　同行支線', 16, 144, { size: 7, bold: true, color: '#f2c14e' });
+    R.text('★ 和村民交談　・　支線完成後羈絆 +2', 366, 144, { size: 6, align: 'right', color: '#b9c3d6' });
+    STORY.TALES.forEach((q, i) => {
+      const f = g.flags, id = STORY.nextTale(f, q), y = 159 + i * 15;
+      const status = f[q.last] ? '支線與番外已完成' : id ? '★ 找' + STORY.NPC_NAMES[q.npc]
+        : f.boss4 ? '下一輪再見' : f[q.first] ? '真結局後回村' : q.unlock + '後開放';
+      R.text(CORE.CHARS[q.who].name, 16, y, { size: 7, color: '#c9a7f0' });
+      R.text((f[q.first] ? '◆ ' : '◇ ') + q.title, 54, y, { size: 7, color: '#f1e6c9' });
+      R.text((f[q.last] ? '◆ ' : '◇ ') + (f[q.first] ? q.sequel : '？？？'), 149, y, { size: 7, color: f[q.first] ? '#f1e6c9' : '#80718f' });
+      R.text(status, 366, y, { size: 7, align: 'right', color: id ? '#ffcd70' : '#98adb9' });
+    });
     R.text('M／Esc 關閉', UW - 8, 208, { size: 6, align: 'right', color: '#b9c3d6' });
   }
 
