@@ -4946,14 +4946,21 @@
     ['chapel', 12, 'greta', '聖水泡成這樣，喝下去比中毒還慘。', 'gg2'],
   ].map(([map, x, who, text, flag, then]) => ({ map, x, who, text, flag, then }));
 
-  // 營火夜談：在月燈休息時播出還沒看過的一段
+  const BIRTHDAY = [
+    ['rogue', '洛恩，過來。你老師託我查的日子到了。'],
+    ['?', [
+      { t: '跟凜去替米雅過生日。', scene: 'mia_day' },
+      { t: '等我一下。先看看傳送地圖。' },
+    ], 'knight'],
+  ];
+  // 月燈每次播一段，answer 會隨夜談的旗標一起存下。
   const CAMP = [
     { flag: 'k1', who: 'witch', lines: [
       ['n', '【夜談】月燈的火很穩。薇拉把帽子擱在膝蓋上。'],
       ['witch', '洛恩，老實講。你怕不怕？'],
       ['?', [
-        { t: '「怕。」', bond: 'witch', n: 2, reply: [['witch', '太好了。我還以為只有我。怕的話就靠近一點。']] },
-        { t: '「不怕。」', reply: [['witch', '你耳朵紅了。每次說謊都這樣。']] },
+        { t: '「怕。」', answer: 'afraid', bond: 'witch', n: 2, reply: [['witch', '太好了。我還以為只有我。怕的話就靠近一點。']] },
+        { t: '「不怕。」', answer: 'brave', reply: [['witch', '你耳朵紅了。每次說謊都這樣。']] },
       ]],
     ] },
     // 招募來的夥伴：上場時在月燈前聊一次，聊完那個人的羈絆會加深
@@ -4992,8 +4999,8 @@
       ['archer', '……為什麼？'],
       ['mia', '大家圍著火的樣子，我想記久一點。'],
       ['?', [
-        { t: '「那妳坐中間。」', bond: 'mia', n: 4, reply: [['mia', '中間是團長的位子。……算了，他不在，借我坐一下。']] },
-        { t: '「我們幫妳記。」', bond: 'mia', n: 2, reply: [['mia', '好。記得我值班從沒遲到就行。']] },
+        { t: '「那妳坐中間。」', answer: 'middle', bond: 'mia', n: 4, reply: [['mia', '中間是團長的位子。……算了，他不在，借我坐一下。']] },
+        { t: '「我們幫妳記。」', answer: 'punctual', bond: 'mia', n: 2, reply: [['mia', '好。記得我值班從沒遲到就行。']] },
       ]],
     ] },
     { flag: 'camp_cat', who: 'cat', lines: [
@@ -5040,8 +5047,8 @@
       ['rogue', '影部沒有本名。編號十三。'],
       ['rogue', '這個字是任務前一晚自己取的。想說死的時候至少有個名字。'],
       ['?', [
-        { t: '「那現在用來活著。」', bond: 'rogue', n: 2, reply: [['rogue', '……講這種話不會不好意思？'], ['rogue', '火太熱了。我去守夜。']] },
-        { t: '「很適合妳。冷冷的。」', bond: 'rogue', reply: [['rogue', '你拐著彎罵人。']] },
+        { t: '「那現在用來活著。」', answer: 'live', bond: 'rogue', n: 2, reply: [['rogue', '……講這種話不會不好意思？'], ['rogue', '火太熱了。我去守夜。']] },
+        { t: '「很適合妳。冷冷的。」', answer: 'cold', bond: 'rogue', reply: [['rogue', '你拐著彎罵人。']] },
       ]],
     ] },
     { flag: 'k3', who: 'archer', need: 'join_archer', lines: [
@@ -5049,27 +5056,27 @@
       ['archer', '大哥寄回來的信，十封有九封在講你。'],
       ['archer', '「我收了個很鈍的小鬼，可是他從來不喊停。」'],
       ['?', [
-        { t: '「他也常提起弟弟。」', bond: 'archer', n: 2, reply: [['archer', '……真的？'], ['archer', '你最好不是在哄我。哄我也行。']] },
-        { t: '「鈍是多鈍？」', bond: 'archer', reply: [['archer', '他說劈柴劈到斧頭先放棄。']] },
+        { t: '「他也常提起弟弟。」', answer: 'brother', bond: 'archer', n: 2, reply: [['archer', '……真的？'], ['archer', '你最好不是在哄我。哄我也行。']] },
+        { t: '「鈍是多鈍？」', answer: 'axe', bond: 'archer', reply: [['archer', '他說劈柴劈到斧頭先放棄。']] },
       ]],
     ] },
-    { flag: 'k4', need: 'boss1', lines: [
+    { flag: 'k4', before: 'boss4', need: 'boss1', lines: [
       ['n', '【夜談】徽章在火光下一閃一閃。'],
       ['witch', '他把徽章丟在苔王那裡。你覺得是什麼意思？'],
       ['rogue', '辭職。'],
       ['archer', '是記號。怕自己忘了回家的路。'],
       ['?', [
-        { t: '「是留給我們的。」', bond: 'archer', reply: [['archer', '那就照著撿回去。一樣一樣還他。']] },
-        { t: '「他不想讓它沾到蝕影。」', bond: 'witch', reply: [['witch', '……很像他。重要的東西先收好，自己去弄髒。']] },
+        { t: '「是留給我們的。」', answer: 'return', bond: 'archer', reply: [['archer', '那就照著撿回去。一樣一樣還他。']] },
+        { t: '「他不想讓它沾到蝕影。」', answer: 'clean', bond: 'witch', reply: [['witch', '……很像他。重要的東西先收好，自己去弄髒。']] },
       ]],
     ] },
     { flag: 'k5', who: 'witch', need: 's_swamp', lines: [
       ['n', '【夜談】薇拉盯著藥草發呆。'],
       ['witch', '師父走那天，我在生她的氣。為了一件現在想不起來的小事。'],
-      ['witch', '要是那是最後一次講話怎麼辦。'],
+      ['witch', '那句氣話到現在還卡在這兒。想跟她道歉，又開不了口。'],
       ['?', [
-        { t: '「那就去講下一次。」', bond: 'witch', n: 2, reply: [['witch', '嗯。……你偶爾講話很像大人。']] },
-        { t: '「她一定早忘了。」', bond: 'witch', reply: [['witch', '她記性超好。我五歲打破的缽她都記得。']] },
+        { t: '「那就去講下一次。」', answer: 'next', bond: 'witch', n: 2, reply: [['witch', '嗯。……你偶爾講話很像大人。']] },
+        { t: '「她一定早忘了。」', answer: 'forget', bond: 'witch', reply: [['witch', '她記性超好。我五歲打破的缽她都記得。']] },
       ]],
     ] },
     { flag: 'k6', who: 'rogue', need: 'boss2', lines: [
@@ -5077,27 +5084,27 @@
       ['rogue', '十二個人裡，四號煮飯最難吃，七號睡覺會唱歌。'],
       ['rogue', '我只是想講給別人聽。不然就只剩我記得。'],
       ['?', [
-        { t: '「再講一個。」', bond: 'rogue', n: 2, reply: [['rogue', '九號怕青蛙。所以沼澤這段他會很慘。'], ['n', '那晚凜講到火快熄了才停。']] },
-        { t: '「我們會記得。」', bond: 'rogue', reply: [['rogue', '……好。']] },
+        { t: '「再講一個。」', answer: 'more', bond: 'rogue', n: 2, reply: [['rogue', '九號怕青蛙。所以沼澤這段他會很慘。'], ['n', '那晚凜講到火快熄了才停。']] },
+        { t: '「我們會記得。」', answer: 'remember', bond: 'rogue', reply: [['rogue', '……好。']] },
       ]],
     ] },
-    { flag: 'k7', who: 'archer', need: 's_snow', lines: [
-      ['n', '【夜談】雪打在燈罩上。'],
+    { flag: 'k7', before: 'boss4', who: 'archer', need: 's_snow', lines: [
+      ['n', '【夜談】諾亞拿袖口擦了擦弓。'],
       ['archer', '要是到了王座，他完全認不出我呢。'],
       ['?', [
-        { t: '「那就自我介紹。用力一點。」', bond: 'archer', n: 2, reply: [['archer', '一箭射在他腳邊，夠用力吧。']] },
-        { t: '「他會認出你的弓。」', bond: 'archer', reply: [['archer', '是他削的那把的第三代。……希望他眼力沒退步。']] },
+        { t: '「那就自我介紹。用力一點。」', answer: 'introduce', bond: 'archer', n: 2, reply: [['archer', '一箭射在他腳邊，夠用力吧。']] },
+        { t: '「他會認出你的弓。」', answer: 'bow', bond: 'archer', reply: [['archer', '是他削的那把的第三代。……希望他眼力沒退步。']] },
       ]],
     ] },
-    { flag: 'k8', need: 's_castle', lines: [
-      ['n', '【夜談】王座就在樓上。沒有人想先睡。'],
+    { flag: 'k8', before: 'boss4', need: 's_castle', lines: [
+      ['n', '【夜談】諾亞把去王座的路描了第三遍。沒有人想先睡。'],
       ['knight', '上去之前講清楚。如果救不回來——'],
       ['rogue', '我動手。你們不用揹這個。'],
       ['archer', '不准。'],
       ['witch', '洛恩，你決定。'],
       ['?', [
-        { t: '「沒有救不回來這個選項。」', bond: 'archer', flag: 'vow', reply: [['archer', '就等你這句。'], ['rogue', '樂觀到不像話。……跟了。']] },
-        { t: '「到時候一起揹。」', bond: 'rogue', flag: 'vow', reply: [['rogue', '一起。……這個詞我還不太習慣。'], ['witch', '多講幾次就會了。']] },
+        { t: '「沒有救不回來這個選項。」', answer: 'rescue', bond: 'archer', flag: 'vow', reply: [['archer', '就等你這句。'], ['rogue', '樂觀到不像話。……跟了。']] },
+        { t: '「到時候一起揹。」', answer: 'together', bond: 'rogue', flag: 'vow', reply: [['rogue', '一起。……這個詞我還不太習慣。'], ['witch', '多講幾次就會了。']] },
       ]],
     ] },
   ];
@@ -5198,7 +5205,7 @@
         : needsOven(f) ? '跟薇拉去磨麥子，烤好明天的第一爐麵包'
         : needsPost(f) ? '沿彩窗裡的郵路，把三封信送進燈塔'
         : !f.boss4 ? `登上荊棘古堡面對蝕月騎士（月之碎片 ${st.shards}/6）`
-          : f.a4_morning ? '月亮回來了。到處走走，看看大家' : '下一輪找齊六片月之碎片，讓大家一起回家';
+          : f.a4_morning ? (f.mia_day ? '月亮回來了。到處走走，看看大家' : '村裡的月燈旁，凜查到了米雅的生日') : '下一輪找齊六片月之碎片，讓大家一起回家';
 
   const NPC_NAMES = { captain: '艾德里安', elder: '鐘婆', child: '小鈴', kash: '卡修', cat: '喵老闆', booth: '月兔籤攤', smith: '老鐸', hunter: '阿梨', sister: '小棠', miner: '阿石', greta: '葛蕾塔', bard: '雲雀', mia: '米雅' };
 
@@ -5225,7 +5232,15 @@
         ['adrian', '好。再來。'],
         ['n', '這一回，諾亞才敲了兩下，他就急著敲回來了。'],
       ];
-      case 'rogue': return [
+      case 'rogue': return flags.mia_day ? [
+        ['adrian', flags.miaPage === 'mia' ? '凜，米雅那張畫裡，哪個是妳？' : '凜，洛恩替米雅代班，代完了嗎？'],
+        ['rogue', flags.miaPage === 'mia' ? '躲在帽子後面的那兩隻腳。' : '代完了。鞋底又磨穿了一隻。'],
+        ['adrian', '還得麻煩妳查一個日子。'],
+        ['rogue', '米雅的生日，抄在你袖子裡了。'],
+        ['adrian', '這回是妳的。'],
+        ['n', '凜把收下來的兩枚銅板推回去一枚。'],
+        ['rogue', '……這個我自己挑。等我挑好了再收另一半。'],
+      ] : [
         ['rogue', '有人託我查個日子。米雅的生日，你知道嗎？'],
         ['adrian', '……不知道。'],
         ['rogue', '你昨天託我的。查到了，後天。'],
@@ -5546,7 +5561,7 @@
   // 一次性地圖和房間，在地圖上算在哪一格
   const ATLAS_SAME = { dream: 'village', treeHeart: 'forest', oldLift: 'caves', tiltBell: 'swamp', frostTower: 'snow', owlNest: 'canopy', loomHall: 'abyss', bellCrypt: 'chapel', peakAltar: 'ridge', collapse: 'caves', mirror: 'village', ruin: 'castle', night: 'castle', school: 'castle', lesson: 'castle', quay: 'castle', crossing: 'castle', beacon: 'castle', playhouse: 'castle', rigging: 'castle', curtain: 'castle', wheatfield: 'castle', starmill: 'castle', bakery: 'castle', shade: 'village', arena: 'village', course: 'village', drill: 'village', mine: 'caves' };
 
-  root.STORY = { ATLAS, ATLAS_SAME, WISHES, PAIRS, ECHOES, VISITORS, needsLesson, needsPost, needsStage, needsOven, chapterOf, epilogue, benchTalk, SPEAKERS, TRIGGERS, OUTRO, CHAPTERS, LAST_LAMP, MEMORIES, CHILD, CLUES, RUMORS, BARKS, CAMP, TALK, SIDE, NPC_NAMES, objective, progress };
+  root.STORY = { ATLAS, ATLAS_SAME, WISHES, PAIRS, ECHOES, VISITORS, needsLesson, needsPost, needsStage, needsOven, chapterOf, epilogue, benchTalk, SPEAKERS, TRIGGERS, OUTRO, CHAPTERS, LAST_LAMP, MEMORIES, CHILD, CLUES, RUMORS, BARKS, CAMP, BIRTHDAY, TALK, SIDE, NPC_NAMES, objective, progress };
   if (typeof module !== 'undefined') module.exports = root.STORY;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -5948,7 +5963,15 @@
         ['n', '地上插著一把見習生的劍。和你背上那把一模一樣。'],
         ['n', '劍旁邊的石磚是黑的。洗不掉的那種黑。'],
         ['knight', '……我是在這裡死的。'],
-        ['witch', '嗯。'],
+        ...(g.flags.k1 === 'afraid' ? [
+          ['witch', '我又有點怕了。'],
+          ['n', '這回是你先往她那邊挪了一步。'],
+        ] : g.flags.k1 === 'brave' ? [
+          ['knight', '薇拉，妳看一下。耳朵紅了沒？'],
+          ['witch', '沒有。'],
+          ['knight', '……我怕得要命。'],
+          ['witch', '嗯。這句是真的。'],
+        ] : [['witch', '嗯。']]),
         ['knight', '老師用月亮把我留下來。所以他才撐不住。'],
         ...(g.flags.mineReply === 'wake' ? [
           ['archer', '礦坑裡有個人說，要揍醒我大哥。'],
@@ -5965,8 +5988,18 @@
       { say: [['n', '你把那把劍拔起來，兩把劍的重量合在一起。（全隊攻擊力提升）']] },
       { cam: null },
       { sfx: 'bell0', at: [116, 16] }, { wait: 42 },
-      { say: [
+      { say: g => [
         ['archer', '聽見了嗎？就一聲。大哥回我了！'],
+        ...(g.flags.k4 === 'return' ? [
+          ['rogue', '劍、徽章。還有什麼得還他？'],
+          ['archer', '他弟。借太久了。'],
+          ['knight', '還有他的學生。'],
+        ] : g.flags.k4 === 'clean' ? [
+          ['n', '凜把徽章解下來，蹲在那塊黑磚旁。'],
+          ['rogue', '薇拉，借我條手帕。'],
+          ['witch', '擦徽章？'],
+          ['rogue', '擦洛恩的手。'],
+        ] : []),
         ['n', '劍坑裡亮起一豆火。它往西飄了一小段，又停下來。'],
         ['knight', '巡燈。輪到誰值夜，它就跟著誰。'],
         ['witch', '那晚輪到你？'],
@@ -6050,11 +6083,18 @@
       { cam: [34, 9], t: 70 }, { cam: null, t: 25 },
       { goal: '到閣樓按 ↑ 收第二把木劍　1/3', at: [34, 9], collected: 2, until: { use: [34, 9] }, hint: '從左側踏板連跳上樓' },
       { sfx: 'bell1', at: [34, 8] },
-      { say: [
+      { say: g => [
         ['archer', '這把是我的。怎麼還卡在這兒？'],
         ['knight', '原來是你！我找了兩個鐘頭。'],
         ['archer', '我那時才六歲。大哥說劍可以扔出去，我就試了一下。'],
         ['n', '諾亞蹲下來，把纏在劍柄上的一小段弓弦拆了，繞回手腕。'],
+        ...(g.flags.k3 === 'brother' ? [
+          ['knight', '「我弟六歲就能給劍上弦了，你怎麼還不會綁鞋帶？」'],
+          ['archer', '……原來你那天沒哄我。'],
+        ] : g.flags.k3 === 'axe' ? [
+          ['knight', '我想起來了。那天我得劈柴給老師修梯子。'],
+          ['archer', '害你劈壞斧頭的……是我？'],
+        ] : []),
       ] },
       { warp: ['school', 34, 9], lamp: 'hidden' },
     ] },
@@ -6220,7 +6260,11 @@
       { say: g => [
         ['n', '架上傳出一聲嗝。凜笑得差點鬆了手。'],
         ['rogue', '聽見沒？這裡才對。'],
-        ...(g.flags.k6 ? [
+        ...(g.flags.k6 === 'more' ? [
+          ['knight', '呱。'],
+          ['n', '凜一把摀住了狐狸的耳朵。'],
+          ['rogue', '你還記得啊。別嚇他。'],
+        ] : g.flags.k6 ? [
           ['knight', '四號做飯最難吃。七號睡覺會唱歌。對不對？'],
           ['rogue', '……那天晚上我講到一半，以為你睡著了。'],
         ] : []),
@@ -6243,11 +6287,18 @@
       ] },
       { spawn: [['paperFox', 22, 14]] },
       { goal: '擊退食名狐，守住戲單', at: [22, 14], until: 'clear', paper: true, finishDuel: true, hint: '紅線落下前離開，狐面壓低時跳過去' },
-      { say: [
+      { say: g => [
         ['n', '狐狸的嘴裂開了。十一張小紙條飄了出來。'],
         ['archer', '「七號，鼓手。九號，嗝。」這誰寫的？'],
         ['rogue', '我。那晚輪到我抄戲單。最後一欄空著，想等回來再填。'],
         ['n', '她在空白處寫了個「凜」，把戲單翻到正面。'],
+        ...(g.flags.k2 === 'live' ? [
+          ['rogue', '你說拿這個名字活著。我一直想，活著得幹什麼。'],
+          ['n', '凜在自己名字底下又添了兩個字。「領唱」。'],
+        ] : g.flags.k2 === 'cold' ? [
+          ['knight', '這個凜字……'],
+          ['rogue', '再說冷冷的，你就穿狐狸裝。'],
+        ] : []),
         ['rogue', '外頭的招牌呢？'],
         ['?', [
           { t: '寫「十二人戲班」。', bill: 'company', reply: [
@@ -6284,11 +6335,21 @@
       { warp: ['starmill', 4, 14], lamp: 'hidden' },
     ] },
     { id: 'c10_flour', map: 'starmill', need: 'c10_grain', steps: [
-      { say: [
+      { say: g => [
         ['n', '磨坊裡沒有驢。石磨旁邊，兩排小鏡子落滿了粉。'],
         ['witch', '拿袖子擦一擦。把左邊那顆星星的光，折到右邊的磨心。'],
         ['rogue', '妳小時候每天都得弄這個？'],
         ['witch', '嗯。每次磨完，我都會偷偷把鏡子轉亂。這樣娘就得叫我來幫忙。'],
+        ...(g.flags.k5 === 'next' ? [
+          ['witch', '跟師父道歉那天，我在她門口站了好久。'],
+          ['witch', '後來我故意把她的藥罐擺錯了兩個。'],
+          ['rogue', '她就叫妳進去了？'],
+          ['witch', '隔著三條街都聽得見。'],
+        ] : g.flags.k5 === 'forget' ? [
+          ['witch', '你說師父早忘了。我去問了。'],
+          ['knight', '她還記得妳說了什麼？'],
+          ['witch', '她說忘了。還說，我那天氣得把鞋穿反了。'],
+        ] : []),
       ] },
       { goal: '轉動星鏡，讓兩座石磨重新轉動', at: [15, 14], until: { mirrors: true } },
       { say: g => [
@@ -6432,6 +6493,14 @@
           ['mia', '到！'],
           ['child', '洛恩哥哥，這次你聽。這些都不是回音。'],
         ] : [['child', '洛恩哥哥，我們都來了！']]),
+        ...(g.flags.k8 === 'rescue' ? [
+          ['knight', '你們怎麼還沒走？'],
+          ['archer', '誰規定的？沒有救不回來這個選項。'],
+        ] : g.flags.k8 === 'together' ? [
+          ['rogue', '一起揹。'],
+          ['knight', '……妳現在說得很順了。'],
+          ['rogue', '在這頭喊了幾百遍。你都沒答。'],
+        ] : []),
         ['archer', '你走到那兒就好。剩下一半，換我們。'],
         ['n', '一張又一張面具被擱在鐘樓的石階上。'],
         ['elder', '看清楚啦，月亮。這些臉，你一次記不完。'],
@@ -6492,6 +6561,13 @@
         ['mia', '我來了三趟了。走到這兒，就不知道該叫他什麼。'],
         ['archer', g.flags.address === 'brother' ? '我寫「給我大哥」的時候可沒這麼難。' : '我在這兒站了半個鐘頭了。'],
         ['n', '諾亞手裡的糖葫蘆化了。糖順著手腕，一直流進袖子裡。'],
+        ...(g.flags.k7 === 'introduce' ? [
+          ['knight', '不是要在他腳邊射一箭嗎？'],
+          ['archer', '……我怕他嚇一跳。你幫我拿一下弓。'],
+        ] : g.flags.k7 === 'bow' ? [
+          ['n', '諾亞把弓上的布套褪下來一點。又把它套了回去。'],
+          ['archer', '還是先讓他看我的臉好了。'],
+        ] : []),
         ['n', '簿子裡夾著一張紙。你認得那行字。'],
         ['n', '「請不要因為這樣，就不叫我。」'],
       ] },
@@ -6551,6 +6627,91 @@
       { card: ['「洛恩。」', '「來了，老師。」'], art: 'bench' },
       { card: ['月蝕誓約', '完'] },
     ] },
+    // 真結局之後，在村裡的月燈接下凜的邀請。舊存檔也能直接赴約。
+    { id: 'mia_day', map: 'village', need: 'a4_morning', optional: true, solo: true, steps: [
+      { card: ['番外　慢一刻', '米雅生日這天，村裡的鐘沒響。'] },
+      { actor: 'rogue', as: 'rogue', at: [42, 20], face: 1 },
+      { actor: 'archer', as: 'archer', at: [46, 20], face: -1 },
+      { say: [
+        ['rogue', '誰讓你把鐘繩割了？'],
+        ['archer', '我綁起來而已！妳說想讓她多睡一會兒。'],
+        ['rogue', '她去查鐘為什麼沒響了。'],
+        ['n', '村西傳來一聲很長的哨音。'],
+        ['archer', '……還要去嗎？'],
+        ['knight', '要。你走前面。'],
+      ] },
+      { actor: 'mia', as: 'mia', at: [31, 20], face: 1 },
+      { actor: 'adrian', as: 'captain', at: [29, 20], face: 1 },
+      { goal: '往左走，按 ↑ 替諾亞報到', at: [33, 20], until: { use: [33, 20] } },
+      { walk: 'archer', to: 35, speed: 2 },
+      { say: [
+        ['knight', '報告副團長，抓到了。'],
+        ['archer', '……大哥，救我。'],
+        ['adrian', '我也給她抓到了。'],
+        ['mia', '一個爬鐘樓。一個穿著布鞋跑來跟我換班。你們到底……'],
+        ['n', '艾德里安把袖口翻給她看。裡面歪歪扭扭繡著今天的日期。'],
+        ['adrian', '生日快樂，米雅。'],
+        ['mia', '……這次您倒記得。'],
+        ['adrian', '以前常忘？'],
+        ['mia', '年年忘。每回都說，明年一定繡在身上。'],
+        ['n', '她拉過他的手，把袖子翻來覆去看了好幾遍。'],
+        ['mia', '背面一團亂。'],
+        ['adrian', '我拆了四回。'],
+        ['mia', '……別再拆了。'],
+      ] },
+      { remove: 'archer' },
+      { remove: 'rogue' }, { actor: 'rogue', as: 'rogue', at: [53, 20], face: -1 },
+      { actor: 'witch', as: 'witch', at: [51, 20], face: -1 },
+      { goal: '回板凳旁，按 ↑ 給米雅留個位子', at: [49, 20], until: { use: [49, 20] } },
+      { walk: 'mia', to: 47, speed: 2.6 },
+      { walk: 'adrian', to: 45, speed: 2.6 },
+      { say: g => [
+        ['witch', '壽星坐中間。'],
+        ...(g.flags.camp_mia === 'middle' ? [
+          ['mia', '團長的位子，我上次已經借過了。'],
+          ['adrian', '我坐這頭。這頭得有個人壓著。'],
+        ] : g.flags.camp_mia === 'punctual' ? [
+          ['knight', '副團長米雅。值班從沒遲到。'],
+          ['mia', '你還真給我記下來了。'],
+        ] : []),
+        ['n', '遠處，諾亞鬆開了鐘繩。'],
+      ] },
+      { sfx: 'bell0' }, { wait: 45 },
+      { say: [
+        ['n', '第一聲。板凳往旁邊一歪。你下意識地伸手扶住米雅的筆。'],
+        ['mia', '對不起。鐘一響我就得走，習慣了。'],
+        ['?', [
+          { t: '接過筆，替她記今天的事。', flag: 'miaPage', value: 'loen', reply: [
+            ['knight', '「今日，副團長米雅，擅離職守……」'],
+            ['mia', '洛恩。'],
+            ['knight', '「由見習生洛恩唆使。甘願代班一日。」'],
+            ['mia', '……一日寫大一點。省得你賴帳。'],
+          ] },
+          { t: '把簿子翻到空白頁，等她寫。', flag: 'miaPage', value: 'mia', reply: [
+            ['n', '米雅畫了一條歪歪的長板凳。上頭坐了六個火柴人。'],
+            ['rogue', '諾亞還在鐘樓上呢。'],
+            ['mia', '他跑得快。你看。'],
+            ['n', '最後一個小人剛添上弓，諾亞就氣喘吁吁地擠了進來。'],
+          ] },
+        ], 'knight'],
+      ] },
+      { sfx: 'bell1' }, { wait: 50 },
+      { card: ['第二聲。', '米雅還坐在中間。'], art: 'camp:birthday' },
+      { say: [
+        ['mia', '原來第二聲比第一聲高一點。'],
+        ['adrian', '妳頭一次聽？'],
+        ['mia', '以前這時候，耳朵裡全是自己跑下樓的聲音。'],
+      ] },
+      { actor: 'archer', as: 'archer', at: [37, 20], face: 1 },
+      { walk: 'archer', to: 43, speed: 2.2 },
+      { wait: 64 }, { sfx: 'bell2' }, { wait: 32 },
+      { say: [
+        ['n', '第三聲過了好久才響。'],
+        ['archer', '……我可沒再碰那條繩子。'],
+        ['elder', '我知道。'],
+        ['n', '鐘樓上，鐘婆慢慢鬆了手。'],
+      ] },
+    ] },
   ];
 
   // ---------- 目前目標 ----------
@@ -6568,6 +6729,7 @@
     const to = (text, map, x, y) => ({ text, map, x, y });
     if (f.moon_home && !f.a4_done) return to('今天沒有事。', 'dream', 44, 20);
     if (f.a4_done && !f.a4_morning) return to('回月鐘村，赴早飯的約', 'village', 49, 20);
+    if (f.a4_morning && !f.mia_day) return to('月鐘村的月燈旁，凜在等你（番外）', 'village', 44, 20);
     if (!f.prologue_done) return to('追上團長', 'night', 40, 18);
     if (!f.c1_done) return to('到鐘樓台找鐘婆', 'village', 9, 10);
     if (!f.join_rogue) return to(g.mapId === 'forest' ? '沿著林道往東走，樹上好像有人在盯著你' : '走東邊村門進螢光森林（團長往那邊走了）', 'forest', 9, 13);
@@ -8529,6 +8691,12 @@
         }
         // 同一個選擇只記一個答案，重讀演出時可以改選。舊的事件旗標仍然記 true。
         if (pick.flag) g.flags[pick.flag] = pick.value || true;
+        // 月燈本身先存休息點，確定答案後才把夜談和羈絆一起存下來。舊檔的 true 仍算聊過。
+        if (d.campFlag) {
+          g.flags[d.campFlag] = pick.answer || true;
+          emit(g, 'storySave');
+        }
+        if (pick.scene) d.scene = pick.scene;
         if (pick.greeting && g.cine) g.cine.greeting = pick.greeting;
         if (pick.bread && g.cine) g.cine.bread = pick.bread;
         if (pick.bill && g.cine) g.cine.bill = pick.bill;
@@ -8556,8 +8724,9 @@
   }
 
   function closeDialog(g) {
-    const end = g.dialog.end, exit = g.dialog.exit, then = g.dialog.then;
+    const { end, exit, then, scene } = g.dialog;
     g.dialog = null;
+    if (scene && startScene(g, scene)) return;
     if (then === 'travel') openTravel(g);
     if (exit && g.trial && g.trial.kind === 'drill') endTrial(g); // 練招完回原地，不是回村子
     else if (exit) g.transition = { t: 0, to: 'village', x: 22, y: 20 };
@@ -8575,9 +8744,9 @@
     g.cine = { id: s.id, steps: s.steps, i: 0, t: 0, began: false, actors: [], cam: null, card: null };
     return true;
   }
-  function startScene(g) {
+  function startScene(g, request) {
     if (g.noStory || g.trial || g.cine || !g.player.onGround) return false;
-    const s = (ST.SCENES || []).find(s => s.map === g.mapId && !g.flags[s.done || s.id] && (!s.need || g.flags[s.need]) && (!s.when || s.when(g)) && (!s.area || inArea(g.player, s.area)));
+    const s = (ST.SCENES || []).find(s => (request ? s.id === request : !s.optional) && s.map === g.mapId && !g.flags[s.done || s.id] && (!s.need || g.flags[s.need]) && (!s.when || s.when(g)) && (!s.area || inArea(g.player, s.area)));
     if (!s) return false;
     g.cine = { id: s.id, steps: s.steps, i: 0, t: 0, began: false, actors: [], cam: null, card: null };
     if (s.solo) { g.cine.solo = true; fitParty(g); }
@@ -8612,7 +8781,7 @@
     if (g.cine.greeting) g.flags.greeting = g.cine.greeting;
     const id = g.cine.id;
     g.cine = null;
-    if (id === 'a4_home') emit(g, 'homecoming');
+    if (id === 'a4_home' || id === 'mia_day') emit(g, 'storySave');
     if (id === 'a4_morning') {
       reveal(g, id);
       emit(g, 'ending', { kind: 'true' });
@@ -9249,13 +9418,16 @@
       emit(g, 'save', { x: o.x, y: o.y });
       g.lit[`${g.mapId}:${o.tx}`] = { map: g.mapId, x: o.tx, y: o.ty };
       if (!g.noStory && wishAtLamp(g)) return true;
-      const talk = !g.noStory && ST.CAMP.find(c => !g.flags[c.flag] && (!c.need || g.flags[c.need]) && (!c.who || partyOf(g).includes(c.who)));
+      // 米雅在隊上時，讓她有機會先說出想坐哪裡，再赴生日的約。
+      const birthday = !g.noStory && g.mapId === 'village' && g.flags.a4_morning && !g.flags.mia_day;
+      const talk = !g.noStory && ST.CAMP.find(c => !g.flags[c.flag] && (!c.need || g.flags[c.need])
+        && (!c.before || !g.flags[c.before]) && (!c.who || partyOf(g).includes(c.who))
+        && (!birthday || c.who === 'mia'));
       if (talk) {
-        g.flags[talk.flag] = true;
-        g.dialog = { i: 0, camp: true, lines: talk.lines, then: 'travel' }; // 聊完再問要不要傳送
-        return true;
-      }
-      openTravel(g);
+        g.dialog = { i: 0, camp: true, campFlag: talk.flag, lines: talk.lines, then: 'travel' }; // 聊完再問要不要傳送
+      } else if (birthday) {
+        g.dialog = { i: 0, lines: ST.BIRTHDAY, then: 'travel' };
+      } else openTravel(g);
     } else if (o.type === 'chest') {
       openChest(g, o);
     } else if (o.type === 'sign') {
@@ -18816,6 +18988,59 @@
   };
 
   const ART = {
+    // 月燈旁的兩只搪瓷杯。米雅休假的早晨，桌上擠了六只。
+    camp(t, o) {
+      const day = o.birthday, ink = day ? '#462638' : '#151326';
+      sky(day ? ['#d38771', '#ffbe78', '#ffe3a0', '#ae6653'] : ['#101933', '#23335a', '#415879', '#876077']);
+      if (!day) stars(t, 52, '#b9dbee');
+      disc(54, 25, day ? 16 : 10, day ? '#fff5bc' : '#f4dea0');
+      if (!day) disc(58, 21, 9, '#101933');
+      for (let a = 0; a < W; a++) {
+        const h = 37 + 5 * Math.sin(a / 11) + 7 * Math.sin(a / 24);
+        px(a, h, 1, 39, day ? '#ba6b61' : '#303a5c');
+        px(a, 44 + 5 * Math.sin(a / 17), 1, 31, day ? '#884958' : '#1e2841');
+      }
+      if (day) {
+        px(85, 27, 14, 23, '#793d4c'); px(88, 29, 8, 10, '#ffda88');
+        for (let i = 0; i < 16; i++) px(92 - i * 0.65, 12 + i, 1 + i * 1.3, 1, ink);
+        disc(92, 33, 2, ink); px(89, 35, 7, 2, ink);
+        roofs(64, '#592d3f', false, t);
+      } else {
+        for (let i = 0; i < 26; i++) {
+          const a = 8 * i, h = 9 + Math.round(rnd(i) * 15);
+          for (let j = 0; j < h; j++) px(a - j / 3, 57 - h + j, 1 + j * 0.66, 1, ink);
+        }
+      }
+      // 銅燈，燒黑的提環和玻璃上的反光
+      const glow = Math.round(Math.sin(t / 8) + Math.sin(t / 3) * 0.5);
+      disc(139, 35, 28 + glow, day ? '#e7945a' : '#674042');
+      disc(139, 35, 21 + glow, '#bf6636');
+      for (const d of [-1, 1]) {
+        line(139, 8, 139 + 9 * d, 16, ink, 2);
+        line(139 + 9 * d, 16, 139 + 7 * d, 22, ink, 2);
+      }
+      px(138, 0, 3, 10, ink); px(126, 23, 27, 26, ink);
+      px(129, 24, 21, 23, '#ee933d'); px(131, 26, 17, 18, '#ffcb56');
+      for (let j = 0; j < 13; j++) px(139 - j / 3 + glow * (1 - j / 12), 30 + j, 1 + j * 0.64, 1, '#fffbd2');
+      px(129, 18, 21, 5, ink); px(123, 21, 33, 3, ink); px(123, 47, 33, 4, ink);
+      px(125, 22, 22, 1, '#d78742'); px(129, 48, 19, 1, '#d78742');
+      px(130, 26, 2, 11, '#fff3ab'); px(145, 39, 3, 5, '#fff3ab');
+      px(0, 56, W, 52, '#713b34'); px(0, 57, W, 2, '#c07842');
+      for (let i = 0; i < 44; i++) px(rnd(i) * W, 59 + rnd(i + 61) * 23, 3 + rnd(i + 6) * 16, 1, i % 2 ? '#482333' : '#995536');
+      px(0, 72, W, 36, ink);
+      const cup = (a, b, c, d) => {
+        px(a - 10, b, 23, 2, ink);
+        px(a + d * 9 - 3, b - 10, 7, 7, ink); px(a + d * 9 - 1, b - 8, 3, 3, '#ae6541');
+        px(a - 8, b - 13, 17, 14, ink); px(a - 6, b - 11, 13, 10, c);
+        px(a - 8, b - 13, 17, 2, '#ffe6ad'); px(a + 4, b - 10, 2, 7, '#ffc978');
+        for (let i = 0; i < 15; i++) {
+          const y = (i + Math.floor(t / 6)) % 21;
+          px(a + 2 * Math.sin(y / 3 + t / 19 + a), b - 15 - y, 2, 1, '#ffefc780');
+        }
+      };
+      if (day) { cup(24, 65, '#397566', -1); cup(48, 68, '#8a5180', 1); cup(141, 68, '#a13a3b', -1); cup(166, 65, '#59678f', 1); }
+      cup(81, 65, '#477f99', -1); cup(107, 68, day ? '#be5836' : '#965578', 1);
+    },
     // 礦坑裡補好的袖口，到了戲院才看清線的另一端。
     cuff(t, o) {
       const show = o.stage, ink = '#171424', red = '#f44439', gold = '#f5bd68';
@@ -19059,7 +19284,7 @@
     if (!ART[id.split(':')[0]] || !root.document) return false;
     if (!cv) { cv = root.document.createElement('canvas'); cv.width = W; cv.height = H; x = cv.getContext('2d'); }
     const [name, variant] = id.split(':');
-    ART[name](t, { dawn: variant === 'dawn', name: variant === 'name', empty: variant === 'empty', stage: variant === 'stage' });
+    ART[name](t, { birthday: variant === 'birthday', dawn: variant === 'dawn', name: variant === 'name', empty: variant === 'empty', stage: variant === 'stage' });
     const zoom = 1 + Math.min(0.06, t / 6000), was = cx.imageSmoothingEnabled;
     cx.imageSmoothingEnabled = false;
     cx.drawImage(cv, (uw - uw * zoom) / 2, (uh - uh * zoom) / 2, uw * zoom, uh * zoom);
@@ -22213,7 +22438,7 @@
           save(); break;
         case 'buy': save(); break;
         case 'death': meta.deaths++; FX.burst(cx, cy, ['#d23c4c', '#ffffff', '#f2c14e'], 60, 3.5, 60, { g: 0.05 }); quake(14); break;
-        case 'homecoming': save(); break;
+        case 'storySave': save(); break;
         case 'ending': mode = 'ending'; endKind = e.kind || 'normal'; endPage = 0; endT = tick; save(); break;
       }
     }
@@ -22994,10 +23219,15 @@
   function dialogBox() {
     const d = g.dialog, line = d.lines[d.i];
     if (d.boon) return boonPanel();
+    if (d.campFlag) {
+      d.high = false;
+      CUTS.draw(R.ctx, 'camp', tick, UW, UH);
+      if (toast.t > 0) R.text(toast.text, UW / 2, 12, { size: 8, bold: true, color: '#ffe08a' });
+    }
     const choice = Array.isArray(line) && line[0] === '?';
     const scripted = Array.isArray(line) && !choice;
     // 劇本裡由洛恩作答的選項，不隨戰鬥中切換的角色變臉。
-    const speaker = choice && (line[2] || hero());
+    const speaker = choice && (line[2] || (d.campFlag ? 'knight' : hero()));
     const [name, who] = choice ? [CORE.CHARS[speaker].name, speaker] : scripted ? STORY.SPEAKERS[line[0]] : [d.name, NPC_FACE[d.name]];
     // 對話框平常在下面；室內矮地圖的鏡頭壓到底，人會被蓋住，這時改放上面。開場時決定一次，不會跳來跳去
     if (d.high === undefined) {
