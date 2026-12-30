@@ -3587,6 +3587,14 @@
     return m;
   }
 
+  function sideStage(name, theme, decos) {
+    const m = make(96, 32);
+    m.name = name; m.theme = theme;
+    m.box(0, 20, 96, 12).box(0, 0, 1, 32).box(95, 0, 1, 32);
+    for (const [id, x] of decos) m.add('deco', x, 20, { id });
+    return m;
+  }
+
   const MAPS = {
     // 月鐘村：三層。上層是鐘樓台和瞭望台，中層廣場，底下是水巷
     village() {
@@ -3638,6 +3646,12 @@
       m.add('npc', 86, 20, { id: 'miner', when: 'q_miner' });
       return m;
     },
+
+    // 支線和番外各自的舞台。地面都在第 20 列、和村子同一套座標，演出腳本不用改位置
+    oldHouse() { return sideStage('諾亞的老家', 'ruins', [['house2', 49], ['house', 62]]); },
+    herbSlope() { return sideStage('藥草後坡', 'forest', [['apothecary', 69], ['garden', 77]]); },
+    reedMarsh() { return sideStage('村外蘆葦灘', 'swamp', [['stall', 54]]); },
+    westPost() { return sideStage('西哨台', 'rampart', [['belltower', 22], ['house', 52]]); },
 
     // 第四幕：月亮記得的月鐘村。地形一樣，少了門、怪和所有要做的事
     dream() {
@@ -5609,7 +5623,7 @@
     throne: [188, 134], castle: [236, 134], wyrmArena: [292, 134], snow: [346, 134], ridge: [346, 166],
   };
   // 一次性地圖和房間，在地圖上算在哪一格
-  const ATLAS_SAME = { dream: 'village', treeHeart: 'forest', oldLift: 'caves', tiltBell: 'swamp', frostTower: 'snow', owlNest: 'canopy', loomHall: 'abyss', bellCrypt: 'chapel', peakAltar: 'ridge', collapse: 'caves', mirror: 'village', ruin: 'castle', night: 'castle', school: 'castle', lesson: 'castle', quay: 'castle', crossing: 'castle', beacon: 'castle', playhouse: 'castle', rigging: 'castle', curtain: 'castle', wheatfield: 'castle', starmill: 'castle', bakery: 'castle', shade: 'village', arena: 'village', course: 'village', drill: 'village', mine: 'caves' };
+  const ATLAS_SAME = { dream: 'village', oldHouse: 'village', herbSlope: 'village', reedMarsh: 'village', westPost: 'village', treeHeart: 'forest', oldLift: 'caves', tiltBell: 'swamp', frostTower: 'snow', owlNest: 'canopy', loomHall: 'abyss', bellCrypt: 'chapel', peakAltar: 'ridge', collapse: 'caves', mirror: 'village', ruin: 'castle', night: 'castle', school: 'castle', lesson: 'castle', quay: 'castle', crossing: 'castle', beacon: 'castle', playhouse: 'castle', rigging: 'castle', curtain: 'castle', wheatfield: 'castle', starmill: 'castle', bakery: 'castle', shade: 'village', arena: 'village', course: 'village', drill: 'village', mine: 'caves' };
 
   root.STORY = { ATLAS, ATLAS_SAME, WISHES, PAIRS, ECHOES, VISITORS, needsLesson, needsPost, needsStage, needsOven, chapterOf, epilogue, benchTalk, SPEAKERS, TRIGGERS, OUTRO, CHAPTERS, LAST_LAMP, MEMORIES, CHILD, CLUES, RUMORS, BARKS, CAMP, BIRTHDAY, TALES, nextTale, invitation, TALK, SIDE, NPC_NAMES, objective, progress };
   if (typeof module !== 'undefined') module.exports = root.STORY;
@@ -6696,7 +6710,7 @@
       { card: ['月蝕誓約', '完'] },
     ] },
     // ======================= 月鐘村・同行支線 =======================
-    { id: 'rain_bowl', map: 'village', optional: true, solo: true, steps: [
+    { id: 'rain_bowl', map: 'village', stage: 'oldHouse', optional: true, solo: true, steps: [
       { actor: 'smith', as: 'smith', at: [59, 20], face: -1 },
       { actor: 'archer', as: 'archer', at: [55, 20] },
       { say: g => [
@@ -6737,7 +6751,7 @@
         ['n', '諾亞把碗扣在膝蓋上。指節落在那三個腳印上，一下，又一下。'],
       ] },
     ] },
-    { id: 'rain_home', map: 'village', optional: true, need: 'a4_morning', solo: true, steps: [
+    { id: 'rain_home', map: 'village', stage: 'oldHouse', optional: true, need: 'a4_morning', solo: true, steps: [
       { actor: 'smith', as: 'smith', at: [59, 20], face: -1 },
       { actor: 'archer', as: 'archer', at: [55, 20] },
       { say: [
@@ -6770,7 +6784,7 @@
       ] },
       { card: ['後半夜，雨換了個地方下。', '一大一小兩雙鞋，在同一張床底下。'], art: 'rain:home' },
     ] },
-    { id: 'herb_paper', map: 'village', optional: true, solo: true, steps: [
+    { id: 'herb_paper', map: 'village', stage: 'herbSlope', optional: true, solo: true, steps: [
       { actor: 'greta', as: 'greta', at: [70, 20], face: -1 },
       { actor: 'witch', as: 'witch', at: [66, 20] },
       { say: g => [
@@ -6811,7 +6825,7 @@
         ['n', '你們坐到街上的藥味散了。薇拉的手慢慢鬆開，紙留在你手裡。'],
       ] },
     ] },
-    { id: 'herb_home', map: 'village', optional: true, need: 'a4_morning', solo: true, steps: [
+    { id: 'herb_home', map: 'village', stage: 'herbSlope', optional: true, need: 'a4_morning', solo: true, steps: [
       { actor: 'greta', as: 'greta', at: [70, 20], face: -1 },
       { actor: 'witch', as: 'witch', at: [66, 20] },
       { say: g => [
@@ -6840,13 +6854,13 @@
       ] },
       { card: ['第一位病人睡到了下午。', '第二位抱著一副肩甲，在門檻上坐到了傍晚。'], art: 'leaf:home' },
       { say: [
-        ['witch', '修鎧甲要往左走兩間。'],
+        ['witch', '修鎧甲的回村裡，找鐵匠。'],
         ['knight', '我知道。'],
         ['witch', '那你在這裡等什麼？'],
         ['knight', '等妳下班。'],
       ] },
     ] },
-    { id: 'reed_call', map: 'village', optional: true, solo: true, steps: [
+    { id: 'reed_call', map: 'village', stage: 'reedMarsh', optional: true, solo: true, steps: [
       { actor: 'child', as: 'child', at: [31, 20] },
       { actor: 'rogue', as: 'rogue', at: [35, 20], face: -1 },
       { say: g => [
@@ -6863,11 +6877,11 @@
       { task: 'reed' },
       { wait: 24 }, { sfx: 'reedShort' }, { wait: 15 }, { sfx: 'reedShort' }, { wait: 32 },
       { say: [
-        ['n', '街那頭回了兩聲。小鈴伸長了脖子，等第三聲。'],
+        ['n', '蘆葦那頭回了兩聲。小鈴伸長了脖子，等第三聲。'],
         ['child', '好像又飛走了。'],
         ['knight', '走。去找她。'],
       ] },
-      { goal: '到月燈旁，按 ↑ 找凜', at: [44, 20], until: { use: [44, 20] } },
+      { goal: '往蘆葦邊走，按 ↑ 找凜', at: [44, 20], until: { use: [44, 20] } },
       { walk: 'child', to: 41, speed: 2.4 },
       { say: [
         ['rogue', '以前這聲哨子一響，我們就能從藏身的地方出來。兩短一長，路上安全。'],
@@ -6890,7 +6904,7 @@
         ['child', '聽！這次牠唱完了。'],
       ] },
     ] },
-    { id: 'reed_home', map: 'village', optional: true, need: 'a4_morning', solo: true, steps: [
+    { id: 'reed_home', map: 'village', stage: 'reedMarsh', optional: true, need: 'a4_morning', solo: true, steps: [
       { actor: 'child', as: 'child', at: [31, 20] },
       { actor: 'rogue', as: 'rogue', at: [35, 20], face: -1 },
       { say: g => [
@@ -6923,7 +6937,7 @@
       ] },
     ] },
     // 真結局之後，在村裡的月燈接下凜的邀請。舊存檔也能直接赴約。
-    { id: 'mia_day', map: 'village', need: 'a4_morning', optional: true, solo: true, steps: [
+    { id: 'mia_day', map: 'village', stage: 'westPost', need: 'a4_morning', optional: true, solo: true, steps: [
       { card: ['番外　慢一刻', '米雅生日這天，村裡的鐘沒響。'] },
       { actor: 'rogue', as: 'rogue', at: [42, 20], face: 1 },
       { actor: 'archer', as: 'archer', at: [46, 20], face: -1 },
@@ -6931,7 +6945,7 @@
         ['rogue', '誰讓你把鐘繩割了？'],
         ['archer', '我綁起來而已！妳說想讓她多睡一會兒。'],
         ['rogue', '她去查鐘為什麼沒響了。'],
-        ['n', '村西傳來一聲很長的哨音。'],
+        ['n', '哨台那頭傳來一聲很長的哨音。'],
         ['archer', '……還要去嗎？'],
         ['knight', '要。你走前面。'],
       ] },
@@ -9044,7 +9058,15 @@
     if (g.noStory || g.trial || g.cine || !g.player.onGround) return false;
     const s = (ST.SCENES || []).find(s => (request ? s.id === request : !s.optional) && s.map === g.mapId && !g.flags[s.done || s.id] && (!s.need || g.flags[s.need]) && (!s.when || s.when(g)) && (!s.area || inArea(g.player, s.area)));
     if (!s) return false;
-    g.cine = { id: s.id, steps: s.steps, i: 0, t: 0, began: false, actors: [], cam: null, card: null };
+    let steps = s.steps, back = null;
+    if (s.stage) { // 支線在自己的場景演，演完送回原地
+      const p = g.player;
+      back = { map: g.mapId, x: Math.floor((p.x + p.w / 2) / TILE), y: Math.round((p.y + p.h) / TILE) };
+      loadMap(g, s.stage, back.x, back.y);
+      g.pending = null;
+      if (!steps[0].card) steps = [{ card: [g.map.name, ''] }].concat(steps);
+    }
+    g.cine = { id: s.id, steps, i: 0, t: 0, began: false, actors: [], cam: null, card: null, back };
     if (s.optional) g.cine.leader = heroId(g);
     if (s.solo) { g.cine.solo = true; fitParty(g); }
     if (s.lantern) g.cine.lantern = { x: (s.lantern[0] + 0.5) * TILE, y: s.lantern[1] * TILE - 35, r: 56, flash: 0 };
@@ -9076,8 +9098,9 @@
     if (g.cine.address) g.flags.address = g.cine.address;
     if (g.cine.watchLight) g.flags.watchLight = g.cine.watchLight;
     if (g.cine.greeting) g.flags.greeting = g.cine.greeting;
-    const { id, leader } = g.cine;
+    const { id, leader, back } = g.cine;
     g.cine = null;
+    if (back) loadMap(g, back.map, back.x, back.y);
     // 村裡的支線暫時由洛恩走位，散場後把操作還給原本的領隊。
     if (leader && leader !== heroId(g) && partyOf(g).includes(leader)) {
       setHero(g, leader);
